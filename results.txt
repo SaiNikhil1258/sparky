@@ -1,0 +1,3761 @@
+WARNING: Using incubator modules: jdk.incubator.vector
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+26/12/02 17:47:16 WARN Utils: Your hostname, Aries, resolves to a loopback address: 127.0.1.1; using 10.255.255.254 instead (on interface lo)
+26/12/02 17:47:16 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+/home/aries/sparky/.venv/lib/python3.11/site-packages/pyspark/testing/utils.py:127: FutureWarning: PySpark does not yet fully support pandas >= 3.0.0. Some features may not work correctly. It is recommended to use pandas < 3.0.0 for now.
+  require_minimum_pandas_version()
+26/12/02 17:47:17 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+Loading practice data from /home/aries/sparky/sql_practice_data
+  customers              5,000 rows  (loaded)
+  products                 200 rows  (loaded)
+  employees                300 rows  (loaded)
+  orders                60,000 rows  (loaded)
+  order_items          179,760 rows  (loaded)
+  web_events           202,854 rows  (loaded)
+  customer_updates       3,000 rows  (loaded)
+  raw_signups            2,000 rows  (loaded)
+Data ready.
+
+
+################################################################################################
+LEVEL 0: LOOK AROUND
+################################################################################################
+
+=== Q0.1: Which tables can I query?
+--- SQL ---
+SHOW TABLES
+--- result ---
++---------+----------------+-----------+
+|namespace|tableName       |isTemporary|
++---------+----------------+-----------+
+|         |customer_updates|true       |
+|         |customers       |true       |
+|         |employees       |true       |
+|         |order_items     |true       |
+|         |orders          |true       |
+|         |products        |true       |
+|         |raw_signups     |true       |
+|         |web_events      |true       |
++---------+----------------+-----------+
+
+
+=== Q0.2: What columns and types does the customers table have?
+--- SQL ---
+DESCRIBE customers
+--- result ---
++-------------+---------+-------+
+|col_name     |data_type|comment|
++-------------+---------+-------+
+|customer_id  |bigint   |NULL   |
+|customer_name|string   |NULL   |
+|email        |string   |NULL   |
+|city         |string   |NULL   |
+|state        |string   |NULL   |
+|signup_date  |date     |NULL   |
+|segment      |string   |NULL   |
+|is_active    |boolean  |NULL   |
+|referrer_id  |bigint   |NULL   |
++-------------+---------+-------+
+
+
+=== Q0.3: Show me 10 raw rows of customers.
+--- SQL ---
+SELECT * FROM customers LIMIT 10
+--- result ---
++-----------+-------------+----------------------------+---------+-----------+-----------+-------+---------+-----------+
+|customer_id|customer_name|email                       |city     |state      |signup_date|segment|is_active|referrer_id|
++-----------+-------------+----------------------------+---------+-----------+-----------+-------+---------+-----------+
+|2501       |Aisha Singh  |NULL                        |Pune     |Maharashtra|2025-09-15 |Silver |true     |1639       |
+|2502       |Neha Reddy   |neha.reddy2502@example.com  |Hyderabad|Telangana  |2025-10-22 |Bronze |true     |1869       |
+|2503       |Meera Rao    |meera.rao2503@example.com   |Bengaluru|Karnataka  |2024-10-02 |Silver |true     |NULL       |
+|2504       |ANANYA PATEL |ananya.patel2504@example.com|Jaipur   |Rajasthan  |2024-11-03 |Bronze |true     |NULL       |
+|2505       |Aisha Iyer   |aisha.iyer2505@example.com  |Pune     |Maharashtra|2026-05-16 |Silver |true     |2067       |
+|2506       |Isha Khan    |isha.khan2506@example.com   |Pune     |Maharashtra|2025-08-09 |Gold   |true     |NULL       |
+|2507       |Diya Bose    |diya.bose2507@example.com   |Bengaluru|Karnataka  |2025-01-16 |Silver |true     |NULL       |
+|2508       |Zoya Bose    |zoya.bose2508@example.com   |Bengaluru|Karnataka  |2026-06-18 |Gold   |true     |983        |
+|2509       |Isha Das     |isha.das2509@example.com    |Kochi    |Kerala     |2023-06-30 |Silver |false    |NULL       |
+|2510       |Kavya Reddy  |kavya.reddy2510@example.com |Mumbai   |Maharashtra|2026-02-06 |Bronze |false    |864        |
++-----------+-------------+----------------------------+---------+-----------+-----------+-------+---------+-----------+
+
+
+=== Q0.4: How many rows are in orders?
+--- SQL ---
+SELECT COUNT(*) AS n_orders FROM orders
+--- result ---
++--------+
+|n_orders|
++--------+
+|60000   |
++--------+
+
+
+################################################################################################
+LEVEL 1: FILTER, SORT, LIMIT (SELECT, WHERE, ORDER BY, DISTINCT, LIKE, IN, BETWEEN, IS NULL)
+################################################################################################
+
+=== Q1.1: Names and cities of all customers who live in Hyderabad.
+--- SQL ---
+SELECT customer_name, city FROM customers WHERE city = 'Hyderabad'
+--- result ---
++--------------+---------+
+|customer_name |city     |
++--------------+---------+
+|Neha Reddy    |Hyderabad|
+|Vivaan Gupta  |Hyderabad|
+|Aditya Joshi  |Hyderabad|
+|Isha Reddy    |Hyderabad|
+|Riya Khan     |Hyderabad|
+|Kavya Nair    |Hyderabad|
+|Aarav Patel   |Hyderabad|
+|Sai Joshi     |Hyderabad|
+|Aarav Rao     |Hyderabad|
+|Sai Bose      |Hyderabad|
+|Vivaan Iyer   |Hyderabad|
+|Sai Das       |Hyderabad|
+|Meera Gupta   |Hyderabad|
+|Tanvi Bose    |Hyderabad|
+|Rohan Kulkarni|Hyderabad|
+|Ishaan Mehta  |Hyderabad|
+|Priya Khan    |Hyderabad|
+|Zoya Iyer     |Hyderabad|
+|Rohan Sharma  |Hyderabad|
+|Diya Mehta    |Hyderabad|
+|Aisha Joshi   |Hyderabad|
+|Ananya Mehta  |Hyderabad|
+|Isha Joshi    |Hyderabad|
+|Vivaan Das    |Hyderabad|
+|Tanvi Mehta   |Hyderabad|
+|Karan Mehta   |Hyderabad|
+|Neha Khan     |Hyderabad|
+|Zoya Singh    |Hyderabad|
+|Ishaan Joshi  |Hyderabad|
+|Aarav Nair    |Hyderabad|
+|Aisha Mehta   |Hyderabad|
+|Diya Nair     |Hyderabad|
+|Aditya Joshi  |Hyderabad|
+|Sneha Khan    |Hyderabad|
+|Sneha Das     |Hyderabad|
+|Sneha Gupta   |Hyderabad|
+|Rohan Reddy   |Hyderabad|
+|Isha Bose     |Hyderabad|
+|Kavya Singh   |Hyderabad|
+|Meera Iyer    |Hyderabad|
+|Meera Kulkarni|Hyderabad|
+|Priya Joshi   |Hyderabad|
+|Aditya Sharma |Hyderabad|
+|Priya Nair    |Hyderabad|
+|Karan Nair    |Hyderabad|
+|Aditya Gupta  |Hyderabad|
+|Aditya Reddy  |Hyderabad|
+|Aarav Gupta   |Hyderabad|
+|Arjun Iyer    |Hyderabad|
+|Tanvi Mehta   |Hyderabad|
++--------------+---------+
+only showing top 50 rows
+
+=== Q1.2: Active customers in the Gold or Platinum segment.
+--- SQL ---
+SELECT customer_id, customer_name, segment
+FROM customers
+WHERE is_active = true AND segment IN ('Gold', 'Platinum')
+--- result ---
++-----------+---------------+--------+
+|customer_id|customer_name  |segment |
++-----------+---------------+--------+
+|2506       |Isha Khan      |Gold    |
+|2508       |Zoya Bose      |Gold    |
+|2524       |Priya Joshi    |Gold    |
+|2528       |Zoya Das       |Gold    |
+|2531       |NEHA SINGH     |Gold    |
+|2537       |Tanvi Menon    |Gold    |
+|2539       |Priya Sharma   |Gold    |
+|2542       |Tanvi Kulkarni |Gold    |
+|2544       |Tanvi Singh    |Gold    |
+|2553       |Priya Patel    |Gold    |
+|2554       |Karan Khan     |Platinum|
+|2574       |Arjun Khan     |Gold    |
+|2576       |Meera Mehta    |Gold    |
+|2580       |Riya Mehta     |Gold    |
+|2582       |  Karan Reddy  |Gold    |
+|2587       |Meera Sharma   |Gold    |
+|2593       |Rohan Joshi    |Platinum|
+|2596       |Ishaan Joshi   |Gold    |
+|2598       |Aarav Patel    |Platinum|
+|2599       |Sai Joshi      |Gold    |
+|2605       |Sneha Khan     |Gold    |
+|2609       |Zoya Joshi     |Platinum|
+|2623       |Vivaan Reddy   |Gold    |
+|2624       |Karan Mehta    |Gold    |
+|2628       |  Ananya Das   |Gold    |
+|2633       |Neha Iyer      |Platinum|
+|2637       |Aisha Gupta    |Gold    |
+|2639       |Ishaan Kulkarni|Gold    |
+|2644       |Ishaan Das     |Platinum|
+|2645       |Rohan Menon    |Gold    |
+|2652       |Sneha Khan     |Gold    |
+|2667       |Tanvi Joshi    |Platinum|
+|2669       |Sneha Menon    |Gold    |
+|2672       |Rohan Nair     |Platinum|
+|2675       |Diya Joshi     |Gold    |
+|2676       |Aarav Joshi    |Gold    |
+|2677       |Kavya Nair     |Gold    |
+|2683       |Aditya Joshi   |Platinum|
+|2686       |Ishaan Mehta   |Gold    |
+|2688       |Sneha Mehta    |Gold    |
+|2691       |Sai Patel      |Gold    |
+|2710       |Isha Patel     |Gold    |
+|2713       |Isha Nair      |Gold    |
+|2727       |Riya Kulkarni  |Gold    |
+|2729       |Neha Nair      |Platinum|
+|2735       |Sneha Kulkarni |Gold    |
+|2741       |Ananya Khan    |Gold    |
+|2742       |Vivaan Das     |Gold    |
+|2747       |Diya Rao       |Gold    |
+|2763       |Ananya Patel   |Gold    |
++-----------+---------------+--------+
+only showing top 50 rows
+
+=== Q1.3: Products priced from 100 to 200 inclusive, most expensive first.
+--- SQL ---
+SELECT product_id, product_name, list_price
+FROM products
+WHERE list_price BETWEEN 100 AND 200
+ORDER BY list_price DESC
+--- result ---
++----------+-----------------------+----------+
+|product_id|product_name           |list_price|
++----------+-----------------------+----------+
+|158       |Fashion item 158       |196.98    |
+|167       |Toys item 167          |196.83    |
+|12        |Electronics item 12    |194.7     |
+|24        |Home & Kitchen item 24 |194.22    |
+|16        |Toys item 16           |178.64    |
+|179       |Electronics item 179   |176.07    |
+|123       |Fashion item 123       |167.41    |
+|53        |Toys item 53           |166.4     |
+|99        |Electronics item 99    |165.66    |
+|145       |Sports item 145        |165.27    |
+|44        |Electronics item 44    |165.19    |
+|55        |Beauty item 55         |164.83    |
+|156       |Home & Kitchen item 156|164.0     |
+|41        |Grocery item 41        |160.03    |
+|83        |Grocery item 83        |153.65    |
+|67        |Sports item 67         |148.91    |
+|130       |Beauty item 130        |148.03    |
+|80        |Sports item 80         |147.09    |
+|191       |Books item 191         |146.41    |
+|72        |Books item 72          |144.4     |
+|112       |Fashion item 112       |142.94    |
+|30        |Grocery item 30        |140.39    |
+|6         |Toys item 6            |138.74    |
+|22        |Electronics item 22    |135.89    |
+|96        |Fashion item 96        |135.32    |
+|109       |Fashion item 109       |134.53    |
+|171       |Toys item 171          |134.48    |
+|29        |Fashion item 29        |132.87    |
+|57        |Home & Kitchen item 57 |131.09    |
+|42        |Fashion item 42        |127.82    |
+|73        |Grocery item 73        |122.04    |
+|70        |Books item 70          |121.57    |
+|75        |Sports item 75         |121.3     |
+|187       |Grocery item 187       |120.67    |
+|195       |Books item 195         |115.21    |
+|120       |Beauty item 120        |114.63    |
+|198       |Electronics item 198   |108.97    |
+|74        |Books item 74          |106.68    |
+|181       |Sports item 181        |104.1     |
+|159       |Home & Kitchen item 159|100.77    |
++----------+-----------------------+----------+
+
+
+=== Q1.4: Which distinct order statuses exist?
+--- SQL ---
+SELECT DISTINCT status FROM orders
+--- result ---
++---------+
+|status   |
++---------+
+|refunded |
+|delivered|
+|pending  |
+|shipped  |
+|returned |
+|cancelled|
++---------+
+
+
+=== Q1.5: Customers with no email on file.
+--- SQL ---
+SELECT customer_id, customer_name FROM customers WHERE email IS NULL
+--- result ---
++-----------+-----------------+
+|customer_id|customer_name    |
++-----------+-----------------+
+|2501       |Aisha Singh      |
+|2512       |Meera Reddy      |
+|2519       |Aisha Singh      |
+|2542       |Tanvi Kulkarni   |
+|2546       |Neha Khan        |
+|2559       |Neha Das         |
+|2563       |Rohan Bose       |
+|2614       |Aarav Rao        |
+|2616       |Sai Bose         |
+|2626       |Neha Joshi       |
+|2638       |Sai Das          |
+|2675       |Diya Joshi       |
+|2703       |ADITYA KHAN      |
+|2711       |Diya Khan        |
+|2718       |Vivaan Reddy     |
+|2755       |Neha Khan        |
+|2781       |Diya Nair        |
+|2793       |Tanvi Patel      |
+|2863       |Aditya Iyer      |
+|2876       |Zoya Menon       |
+|2905       |Vivaan Menon     |
+|2930       |Riya Khan        |
+|2977       |Zoya Singh       |
+|2984       |Isha Sharma      |
+|3006       |Arjun Joshi      |
+|3014       |AARAV JOSHI      |
+|3028       |Isha Bose        |
+|3053       |KARAN SHARMA     |
+|3123       |Arjun Kulkarni   |
+|3170       |Diya Patel       |
+|3187       |Ananya Das       |
+|3193       |Arjun Mehta      |
+|3246       |Diya Patel       |
+|3298       |Diya Reddy       |
+|3361       |Ishaan Singh     |
+|3395       |  Kavya Kulkarni |
+|3432       |Tanvi Singh      |
+|3449       |Sai Patel        |
+|3463       |Aarav Gupta      |
+|3507       |Meera Singh      |
+|3511       |Riya Kulkarni    |
+|3513       |MEERA GUPTA      |
+|3530       |Karan Nair       |
+|3543       |Ishaan Nair      |
+|3596       |Karan Menon      |
+|3641       |Sneha Iyer       |
+|3654       |Karan Singh      |
+|3661       |Karan Joshi      |
+|3672       |Vivaan Sharma    |
+|3685       |RIYA NAIR        |
++-----------+-----------------+
+only showing top 50 rows
+
+=== Q1.6: The 10 most expensive products.
+--- SQL ---
+SELECT product_name, list_price FROM products ORDER BY list_price DESC LIMIT 10
+--- result ---
++-----------------------+----------+
+|product_name           |list_price|
++-----------------------+----------+
+|Toys item 124          |495.28    |
+|Books item 47          |494.03    |
+|Books item 23          |493.27    |
+|Electronics item 117   |493.24    |
+|Sports item 166        |489.15    |
+|Fashion item 66        |488.79    |
+|Fashion item 161       |488.73    |
+|Home & Kitchen item 106|486.92    |
+|Books item 95          |483.88    |
+|Fashion item 94        |480.95    |
++-----------------------+----------+
+
+
+=== Q1.7: Web or mobile-app orders that were not cancelled.
+--- SQL ---
+SELECT order_id, channel, status
+FROM orders
+WHERE channel IN ('web', 'mobile_app') AND status <> 'cancelled'
+LIMIT 20
+--- result ---
++--------+----------+---------+
+|order_id|channel   |status   |
++--------+----------+---------+
+|15001   |mobile_app|pending  |
+|15005   |web       |delivered|
+|15006   |web       |delivered|
+|15008   |web       |returned |
+|15009   |web       |delivered|
+|15010   |web       |delivered|
+|15011   |mobile_app|delivered|
+|15013   |mobile_app|delivered|
+|15014   |mobile_app|delivered|
+|15015   |web       |delivered|
+|15018   |web       |delivered|
+|15020   |web       |delivered|
+|15021   |web       |shipped  |
+|15022   |web       |delivered|
+|15025   |web       |delivered|
+|15026   |web       |delivered|
+|15027   |web       |delivered|
+|15028   |mobile_app|delivered|
+|15029   |mobile_app|pending  |
+|15030   |mobile_app|delivered|
++--------+----------+---------+
+
+
+=== Q1.8: Products whose name starts with Books.
+--- SQL ---
+SELECT product_id, product_name FROM products WHERE product_name LIKE 'Books%'
+--- result ---
++----------+--------------+
+|product_id|product_name  |
++----------+--------------+
+|3         |Books item 3  |
+|7         |Books item 7  |
+|10        |Books item 10 |
+|19        |Books item 19 |
+|21        |Books item 21 |
+|23        |Books item 23 |
+|26        |Books item 26 |
+|40        |Books item 40 |
+|47        |Books item 47 |
+|49        |Books item 49 |
+|70        |Books item 70 |
+|72        |Books item 72 |
+|74        |Books item 74 |
+|79        |Books item 79 |
+|88        |Books item 88 |
+|91        |Books item 91 |
+|95        |Books item 95 |
+|102       |Books item 102|
+|108       |Books item 108|
+|114       |Books item 114|
+|119       |Books item 119|
+|122       |Books item 122|
+|132       |Books item 132|
+|134       |Books item 134|
+|191       |Books item 191|
+|194       |Books item 194|
+|195       |Books item 195|
+|197       |Books item 197|
++----------+--------------+
+
+
+=== Q1.9: Orders with a missing discount. Remember NULL is not the same as 0, and = NULL never matches.
+--- SQL ---
+SELECT order_id, discount_pct FROM orders WHERE discount_pct IS NULL LIMIT 10
+--- result ---
++--------+------------+
+|order_id|discount_pct|
++--------+------------+
+|15058   |NULL        |
+|15067   |NULL        |
+|15098   |NULL        |
+|15216   |NULL        |
+|15285   |NULL        |
+|15311   |NULL        |
+|15440   |NULL        |
+|15442   |NULL        |
+|15488   |NULL        |
+|15495   |NULL        |
++--------+------------+
+
+
+################################################################################################
+LEVEL 2: EXPRESSIONS, CASE, STRINGS, NULL HANDLING, CASTING
+################################################################################################
+
+=== Q2.1: Line total for each order item, rounded to 2 decimals.
+--- SQL ---
+SELECT order_id, line_no, quantity, unit_price, ROUND(quantity * unit_price, 2) AS line_total
+FROM order_items
+LIMIT 10
+--- result ---
++--------+-------+--------+----------+----------+
+|order_id|line_no|quantity|unit_price|line_total|
++--------+-------+--------+----------+----------+
+|15001   |1      |4       |143.83    |575.32    |
+|15001   |2      |3       |30.14     |90.42     |
+|15001   |3      |3       |94.65     |283.95    |
+|15001   |4      |4       |5.46      |21.84     |
+|15002   |1      |1       |263.21    |263.21    |
+|15003   |1      |1       |232.81    |232.81    |
+|15003   |2      |1       |201.26    |201.26    |
+|15003   |3      |4       |394.92    |1579.68   |
+|15003   |4      |2       |218.54    |437.08    |
+|15004   |1      |3       |457.52    |1372.56   |
++--------+-------+--------+----------+----------+
+[Stage 50:>                                                         (0 + 1) / 1]                                                                                
+
+=== Q2.2: Margin and margin percent per product.
+--- SQL ---
+SELECT product_id, list_price, cost_price,
+       ROUND(list_price - cost_price, 2) AS margin,
+       ROUND(100.0 * (list_price - cost_price) / list_price, 1) AS margin_pct
+FROM products
+LIMIT 10
+--- result ---
++----------+----------+----------+------+----------+
+|product_id|list_price|cost_price|margin|margin_pct|
++----------+----------+----------+------+----------+
+|1         |271.8     |204.9     |66.9  |24.6      |
+|2         |210.8     |93.14     |117.66|55.8      |
+|3         |68.96     |28.7      |40.26 |58.4      |
+|4         |407.23    |228.39    |178.84|43.9      |
+|5         |342.69    |243.65    |99.04 |28.9      |
+|6         |138.74    |90.87     |47.87 |34.5      |
+|7         |315.01    |207.64    |107.37|34.1      |
+|8         |244.46    |128.82    |115.64|47.3      |
+|9         |378.33    |259.88    |118.45|31.3      |
+|10        |250.57    |183.65    |66.92 |26.7      |
++----------+----------+----------+------+----------+
+
+
+=== Q2.3: Label each product budget (under 50), mid (50 to 199) or premium (200 and up).
+--- SQL ---
+SELECT product_id, list_price,
+       CASE WHEN list_price < 50 THEN 'budget'
+            WHEN list_price < 200 THEN 'mid'
+            ELSE 'premium' END AS price_tier
+FROM products
+LIMIT 10
+--- result ---
++----------+----------+----------+
+|product_id|list_price|price_tier|
++----------+----------+----------+
+|1         |271.8     |premium   |
+|2         |210.8     |premium   |
+|3         |68.96     |mid       |
+|4         |407.23    |premium   |
+|5         |342.69    |premium   |
+|6         |138.74    |mid       |
+|7         |315.01    |premium   |
+|8         |244.46    |premium   |
+|9         |378.33    |premium   |
+|10        |250.57    |premium   |
++----------+----------+----------+
+
+
+=== Q2.4: Clean customer names: trim spaces, then proper case.
+--- SQL ---
+SELECT customer_name, initcap(lower(trim(customer_name))) AS clean_name
+FROM customers
+LIMIT 10
+--- result ---
++-------------+------------+
+|customer_name|clean_name  |
++-------------+------------+
+|Aisha Singh  |Aisha Singh |
+|Neha Reddy   |Neha Reddy  |
+|Meera Rao    |Meera Rao   |
+|ANANYA PATEL |Ananya Patel|
+|Aisha Iyer   |Aisha Iyer  |
+|Isha Khan    |Isha Khan   |
+|Diya Bose    |Diya Bose   |
+|Zoya Bose    |Zoya Bose   |
+|Isha Das     |Isha Das    |
+|Kavya Reddy  |Kavya Reddy |
++-------------+------------+
+
+
+=== Q2.5: Split an email into the part before and after the @, in lower case.
+--- SQL ---
+SELECT email,
+       substring_index(lower(email), '@', 1) AS username,
+       substring_index(lower(email), '@', -1) AS domain
+FROM customers
+WHERE email IS NOT NULL
+LIMIT 10
+--- result ---
++----------------------------+----------------+-----------+
+|email                       |username        |domain     |
++----------------------------+----------------+-----------+
+|neha.reddy2502@example.com  |neha.reddy2502  |example.com|
+|meera.rao2503@example.com   |meera.rao2503   |example.com|
+|ananya.patel2504@example.com|ananya.patel2504|example.com|
+|aisha.iyer2505@example.com  |aisha.iyer2505  |example.com|
+|isha.khan2506@example.com   |isha.khan2506   |example.com|
+|diya.bose2507@example.com   |diya.bose2507   |example.com|
+|zoya.bose2508@example.com   |zoya.bose2508   |example.com|
+|isha.das2509@example.com    |isha.das2509    |example.com|
+|kavya.reddy2510@example.com |kavya.reddy2510 |example.com|
+|isha.bose2511@example.com   |isha.bose2511   |example.com|
++----------------------------+----------------+-----------+
+
+
+=== Q2.6: Replace a missing discount with 0 and show the final price multiplier.
+--- SQL ---
+SELECT order_id, discount_pct,
+       COALESCE(discount_pct, 0) AS discount_filled,
+       (100 - COALESCE(discount_pct, 0)) / 100.0 AS price_multiplier
+FROM orders
+LIMIT 10
+--- result ---
++--------+------------+---------------+----------------+
+|order_id|discount_pct|discount_filled|price_multiplier|
++--------+------------+---------------+----------------+
+|15001   |0           |0              |1.000000        |
+|15002   |10          |10             |0.900000        |
+|15003   |5           |5              |0.950000        |
+|15004   |15          |15             |0.850000        |
+|15005   |0           |0              |1.000000        |
+|15006   |25          |25             |0.750000        |
+|15007   |5           |5              |0.950000        |
+|15008   |0           |0              |1.000000        |
+|15009   |0           |0              |1.000000        |
+|15010   |25          |25             |0.750000        |
++--------+------------+---------------+----------------+
+
+
+=== Q2.7: Avoid divide-by-zero errors with NULLIF.
+--- SQL ---
+SELECT product_id,
+       ROUND(100.0 * (list_price - cost_price) / NULLIF(list_price, 0), 1) AS margin_pct
+FROM products
+LIMIT 5
+--- result ---
++----------+----------+
+|product_id|margin_pct|
++----------+----------+
+|1         |24.6      |
+|2         |55.8      |
+|3         |58.4      |
+|4         |43.9      |
+|5         |28.9      |
++----------+----------+
+
+
+=== Q2.8: Change types with CAST.
+--- SQL ---
+SELECT CAST(order_id AS STRING) AS order_id_text,
+       CAST(order_ts AS DATE) AS order_date,
+       CAST(discount_pct AS DOUBLE) AS discount_double,
+       CAST('2026-01-05' AS DATE) AS literal_date
+FROM orders
+LIMIT 5
+--- result ---
++-------------+----------+---------------+------------+
+|order_id_text|order_date|discount_double|literal_date|
++-------------+----------+---------------+------------+
+|15001        |2025-09-29|0.0            |2026-01-05  |
+|15002        |2024-08-27|10.0           |2026-01-05  |
+|15003        |2026-07-27|5.0            |2026-01-05  |
+|15004        |2024-06-22|15.0           |2026-01-05  |
+|15005        |2026-09-16|0.0            |2026-01-05  |
++-------------+----------+---------------+------------+
+
+
+=== Q2.9: Build a padded order code like ORD-000123.
+--- SQL ---
+SELECT order_id, concat('ORD-', lpad(CAST(order_id AS STRING), 6, '0')) AS order_code
+FROM orders
+LIMIT 5
+--- result ---
++--------+----------+
+|order_id|order_code|
++--------+----------+
+|15001   |ORD-015001|
+|15002   |ORD-015002|
+|15003   |ORD-015003|
+|15004   |ORD-015004|
+|15005   |ORD-015005|
++--------+----------+
+
+
+=== Q2.10: Pull the last name out of the email with a regular expression.
+--- SQL ---
+SELECT email, regexp_extract(lower(email), '^([a-z]+)[.]([a-z]+)', 2) AS last_name
+FROM customers
+WHERE email IS NOT NULL
+LIMIT 10
+--- result ---
++----------------------------+---------+
+|email                       |last_name|
++----------------------------+---------+
+|neha.reddy2502@example.com  |reddy    |
+|meera.rao2503@example.com   |rao      |
+|ananya.patel2504@example.com|patel    |
+|aisha.iyer2505@example.com  |iyer     |
+|isha.khan2506@example.com   |khan     |
+|diya.bose2507@example.com   |bose     |
+|zoya.bose2508@example.com   |bose     |
+|isha.das2509@example.com    |das      |
+|kavya.reddy2510@example.com |reddy    |
+|isha.bose2511@example.com   |bose     |
++----------------------------+---------+
+
+
+################################################################################################
+LEVEL 3: AGGREGATION (COUNT, SUM, AVG, MIN, MAX, GROUP BY, HAVING, conditional aggregation)
+################################################################################################
+
+=== Q3.1: How many orders per status, biggest first?
+--- SQL ---
+SELECT status, COUNT(*) AS orders
+FROM orders
+GROUP BY status
+ORDER BY orders DESC
+--- result ---
++---------+------+
+|status   |orders|
++---------+------+
+|delivered|41951 |
+|shipped  |4833  |
+|cancelled|4153  |
+|returned |3689  |
+|pending  |2991  |
+|refunded |2383  |
++---------+------+
+
+
+=== Q3.2: Overall item revenue, average line total, smallest and largest line.
+--- SQL ---
+SELECT ROUND(SUM(quantity * unit_price), 2) AS revenue,
+       ROUND(AVG(quantity * unit_price), 2) AS avg_line,
+       MIN(quantity * unit_price) AS min_line,
+       MAX(quantity * unit_price) AS max_line
+FROM order_items
+--- result ---
++--------------+--------+--------+--------+
+|revenue       |avg_line|min_line|max_line|
++--------------+--------+--------+--------+
+|1.1680350449E8|649.77  |5.37    |2178.56 |
++--------------+--------+--------+--------+
+
+
+=== Q3.3: Cities with at least 500 customers.
+--- SQL ---
+SELECT city, COUNT(*) AS customers
+FROM customers
+GROUP BY city
+HAVING COUNT(*) >= 500
+ORDER BY customers DESC
+--- result ---
++---------+---------+
+|city     |customers|
++---------+---------+
+|Jaipur   |528      |
+|Bengaluru|524      |
+|Ahmedabad|520      |
+|Hyderabad|520      |
+|Pune     |519      |
+|Delhi    |505      |
++---------+---------+
+
+
+=== Q3.4: Product count and average price per category, highest average first.
+--- SQL ---
+SELECT category, COUNT(*) AS products, ROUND(AVG(list_price), 2) AS avg_price
+FROM products
+GROUP BY category
+ORDER BY avg_price DESC
+--- result ---
++--------------+--------+---------+
+|category      |products|avg_price|
++--------------+--------+---------+
+|Home & Kitchen|24      |282.57   |
+|Beauty        |29      |277.62   |
+|Toys          |23      |273.93   |
+|Fashion       |26      |265.37   |
+|Electronics   |28      |261.87   |
+|Books         |28      |256.75   |
+|Sports        |22      |236.55   |
+|Grocery       |20      |207.5    |
++--------------+--------+---------+
+
+
+=== Q3.5: COUNT(*) vs COUNT(column) vs COUNT(DISTINCT column) on customers.
+--- SQL ---
+SELECT COUNT(*) AS all_rows,
+       COUNT(email) AS rows_with_email,
+       COUNT(*) - COUNT(email) AS rows_without_email,
+       COUNT(DISTINCT city) AS distinct_cities,
+       COUNT(DISTINCT segment) AS distinct_segments
+FROM customers
+--- result ---
++--------+---------------+------------------+---------------+-----------------+
+|all_rows|rows_with_email|rows_without_email|distinct_cities|distinct_segments|
++--------+---------------+------------------+---------------+-----------------+
+|5000    |4769           |231               |10             |4                |
++--------+---------------+------------------+---------------+-----------------+
+
+
+=== Q3.6: Per channel: total orders, delivered orders and cancel rate percent.
+--- SQL ---
+SELECT channel,
+       COUNT(*) AS orders,
+       SUM(CASE WHEN status = 'delivered' THEN 1 ELSE 0 END) AS delivered,
+       ROUND(100.0 * SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) / COUNT(*), 2) AS cancel_pct
+FROM orders
+GROUP BY channel
+ORDER BY cancel_pct DESC
+--- result ---
++-----------+------+---------+----------+
+|channel    |orders|delivered|cancel_pct|
++-----------+------+---------+----------+
+|marketplace|4841  |3359     |7.23      |
+|store      |7205  |5008     |7.01      |
+|web        |27052 |18920    |6.90      |
+|mobile_app |20902 |14664    |6.85      |
++-----------+------+---------+----------+
+
+
+=== Q3.7: Same idea with Spark shortcuts: COUNT_IF and the FILTER clause.
+--- SQL ---
+SELECT channel,
+       COUNT_IF(status = 'returned') AS returned_a,
+       COUNT(*) FILTER (WHERE status = 'returned') AS returned_b
+FROM orders
+GROUP BY channel
+--- result ---
++-----------+----------+----------+
+|channel    |returned_a|returned_b|
++-----------+----------+----------+
+|web        |1636      |1636      |
+|mobile_app |1260      |1260      |
+|marketplace|329       |329       |
+|store      |464       |464       |
++-----------+----------+----------+
+
+
+=== Q3.8: Orders by channel and status together.
+--- SQL ---
+SELECT channel, status, COUNT(*) AS orders
+FROM orders
+GROUP BY channel, status
+ORDER BY channel, orders DESC
+--- result ---
++-----------+---------+------+
+|channel    |status   |orders|
++-----------+---------+------+
+|marketplace|delivered|3359  |
+|marketplace|shipped  |380   |
+|marketplace|cancelled|350   |
+|marketplace|returned |329   |
+|marketplace|pending  |242   |
+|marketplace|refunded |181   |
+|mobile_app |delivered|14664 |
+|mobile_app |shipped  |1713  |
+|mobile_app |cancelled|1431  |
+|mobile_app |returned |1260  |
+|mobile_app |pending  |1018  |
+|mobile_app |refunded |816   |
+|store      |delivered|5008  |
+|store      |shipped  |569   |
+|store      |cancelled|505   |
+|store      |returned |464   |
+|store      |pending  |352   |
+|store      |refunded |307   |
+|web        |delivered|18920 |
+|web        |shipped  |2171  |
+|web        |cancelled|1867  |
+|web        |returned |1636  |
+|web        |pending  |1379  |
+|web        |refunded |1079  |
++-----------+---------+------+
+
+
+=== Q3.9: (classic) Find duplicate rows: event_ids that appear more than once.
+--- SQL ---
+SELECT event_id, COUNT(*) AS copies
+FROM web_events
+GROUP BY event_id
+HAVING COUNT(*) > 1
+ORDER BY copies DESC, event_id
+LIMIT 10
+--- result ---
++--------+------+
+|event_id|copies|
++--------+------+
+|206     |2     |
+|1707    |2     |
+|2003    |2     |
+|5308    |2     |
+|6305    |2     |
+|7301    |2     |
+|7804    |2     |
+|8904    |2     |
+|10807   |2     |
+|13106   |2     |
++--------+------+
+
+
+=== Q3.10: Distinct customers who ordered in each year.
+--- SQL ---
+SELECT year(order_ts) AS yr, COUNT(DISTINCT customer_id) AS buyers, COUNT(*) AS orders
+FROM orders
+GROUP BY year(order_ts)
+ORDER BY yr
+--- result ---
++----+------+------+
+|yr  |buyers|orders|
++----+------+------+
+|2024|4891  |20909 |
+|2025|4869  |20509 |
+|2026|4816  |18582 |
++----+------+------+
+
+
+################################################################################################
+LEVEL 4: DATES AND TIMESTAMPS
+Key functions: year month day hour dayofweek date_format date_trunc trunc datediff date_add
+date_sub add_months months_between last_day next_day to_date to_timestamp make_date
+unix_timestamp from_unixtime from_utc_timestamp INTERVAL
+################################################################################################
+
+=== Q4.1: Break an order timestamp into parts. dayofweek: 1 is Sunday and 7 is Saturday.
+--- SQL ---
+SELECT order_id, order_ts,
+       year(order_ts) AS yr, month(order_ts) AS mon, dayofmonth(order_ts) AS dom,
+       hour(order_ts) AS hr, quarter(order_ts) AS qtr, weekofyear(order_ts) AS wk,
+       dayofweek(order_ts) AS dow_sun_is_1, date_format(order_ts, 'EEEE') AS day_name
+FROM orders
+LIMIT 10
+--- result ---
++--------+-------------------+----+---+---+---+---+---+------------+---------+
+|order_id|order_ts           |yr  |mon|dom|hr |qtr|wk |dow_sun_is_1|day_name |
++--------+-------------------+----+---+---+---+---+---+------------+---------+
+|15001   |2025-09-29 12:18:13|2025|9  |29 |12 |3  |40 |2           |Monday   |
+|15002   |2024-08-27 01:43:55|2024|8  |27 |1  |3  |35 |3           |Tuesday  |
+|15003   |2026-07-27 16:25:46|2026|7  |27 |16 |3  |31 |2           |Monday   |
+|15004   |2024-06-22 07:12:34|2024|6  |22 |7  |2  |25 |7           |Saturday |
+|15005   |2026-09-16 07:08:09|2026|9  |16 |7  |3  |38 |4           |Wednesday|
+|15006   |2025-10-28 09:34:28|2025|10 |28 |9  |4  |44 |3           |Tuesday  |
+|15007   |2026-09-24 18:07:57|2026|9  |24 |18 |3  |39 |5           |Thursday |
+|15008   |2025-03-30 16:21:16|2025|3  |30 |16 |1  |13 |1           |Sunday   |
+|15009   |2024-12-24 07:09:05|2024|12 |24 |7  |4  |52 |3           |Tuesday  |
+|15010   |2024-04-08 21:25:43|2024|4  |8  |21 |2  |15 |2           |Monday   |
++--------+-------------------+----+---+---+---+---+---+------------+---------+
+
+
+=== Q4.2: Orders per month using a text label.
+--- SQL ---
+SELECT date_format(order_ts, 'yyyy-MM') AS order_month, COUNT(*) AS orders
+FROM orders
+GROUP BY 1
+ORDER BY 1
+--- result ---
++-----------+------+
+|order_month|orders|
++-----------+------+
+|2024-01    |1805  |
+|2024-02    |1716  |
+|2024-03    |1772  |
+|2024-04    |1794  |
+|2024-05    |1748  |
+|2024-06    |1644  |
+|2024-07    |1766  |
+|2024-08    |1720  |
+|2024-09    |1656  |
+|2024-10    |1771  |
+|2024-11    |1756  |
+|2024-12    |1761  |
+|2025-01    |1715  |
+|2025-02    |1613  |
+|2025-03    |1718  |
+|2025-04    |1795  |
+|2025-05    |1741  |
+|2025-06    |1643  |
+|2025-07    |1742  |
+|2025-08    |1678  |
+|2025-09    |1688  |
+|2025-10    |1726  |
+|2025-11    |1680  |
+|2025-12    |1770  |
+|2026-01    |1786  |
+|2026-02    |1597  |
+|2026-03    |1792  |
+|2026-04    |1749  |
+|2026-05    |1740  |
+|2026-06    |1733  |
+|2026-07    |1715  |
+|2026-08    |1736  |
+|2026-09    |1720  |
+|2026-10    |1800  |
+|2026-11    |1214  |
++-----------+------+
+
+
+=== Q4.3: Orders per month using date_trunc, which keeps a real date you can sort and join on.
+--- SQL ---
+SELECT CAST(date_trunc('month', order_ts) AS DATE) AS month_start, COUNT(*) AS orders
+FROM orders
+GROUP BY 1
+ORDER BY 1
+--- result ---
++-----------+------+
+|month_start|orders|
++-----------+------+
+|2024-01-01 |1805  |
+|2024-02-01 |1716  |
+|2024-03-01 |1772  |
+|2024-04-01 |1794  |
+|2024-05-01 |1748  |
+|2024-06-01 |1644  |
+|2024-07-01 |1766  |
+|2024-08-01 |1720  |
+|2024-09-01 |1656  |
+|2024-10-01 |1771  |
+|2024-11-01 |1756  |
+|2024-12-01 |1761  |
+|2025-01-01 |1715  |
+|2025-02-01 |1613  |
+|2025-03-01 |1718  |
+|2025-04-01 |1795  |
+|2025-05-01 |1741  |
+|2025-06-01 |1643  |
+|2025-07-01 |1742  |
+|2025-08-01 |1678  |
+|2025-09-01 |1688  |
+|2025-10-01 |1726  |
+|2025-11-01 |1680  |
+|2025-12-01 |1770  |
+|2026-01-01 |1786  |
+|2026-02-01 |1597  |
+|2026-03-01 |1792  |
+|2026-04-01 |1749  |
+|2026-05-01 |1740  |
+|2026-06-01 |1733  |
+|2026-07-01 |1715  |
+|2026-08-01 |1736  |
+|2026-09-01 |1720  |
+|2026-10-01 |1800  |
+|2026-11-01 |1214  |
++-----------+------+
+
+
+=== Q4.4: Orders placed in Q3 2026. Use a half-open range: start inclusive, end exclusive.
+--- SQL ---
+SELECT COUNT(*) AS q3_orders
+FROM orders
+WHERE order_ts >= '2026-07-01' AND order_ts < '2026-10-01'
+--- result ---
++---------+
+|q3_orders|
++---------+
+|5171     |
++---------+
+
+
+=== Q4.5: Orders in the 30 days ending on 2026-11-23 (inclusive of that day).
+--- SQL ---
+SELECT COUNT(*) AS last_30_days
+FROM orders
+WHERE order_ts >= date_sub(DATE'2026-11-23', 29)
+  AND order_ts <  date_add(DATE'2026-11-23', 1)
+--- result ---
++------------+
+|last_30_days|
++------------+
+|1598        |
++------------+
+
+
+=== Q4.6: Days between order and shipping, average and worst case per channel.
+--- SQL ---
+SELECT channel,
+       ROUND(AVG(datediff(ship_date, CAST(order_ts AS DATE))), 2) AS avg_days_to_ship,
+       MAX(datediff(ship_date, CAST(order_ts AS DATE))) AS max_days_to_ship
+FROM orders
+WHERE ship_date IS NOT NULL
+GROUP BY channel
+--- result ---
++-----------+----------------+----------------+
+|channel    |avg_days_to_ship|max_days_to_ship|
++-----------+----------------+----------------+
+|web        |3.99            |7               |
+|mobile_app |3.99            |7               |
+|marketplace|3.99            |7               |
+|store      |3.97            |7               |
++-----------+----------------+----------------+
+
+
+=== Q4.7: What percent of delivered orders arrived within 5 days of shipping?
+--- SQL ---
+SELECT ROUND(100.0 * COUNT_IF(datediff(delivery_date, ship_date) <= 5) / COUNT(*), 2) AS pct_within_5_days
+FROM orders
+WHERE delivery_date IS NOT NULL
+--- result ---
++-----------------+
+|pct_within_5_days|
++-----------------+
+|83.45            |
++-----------------+
+
+
+=== Q4.8: Calendar math: warranty end (12 months later), month end, next Monday, plus 7 days.
+--- SQL ---
+SELECT order_id,
+       CAST(order_ts AS DATE) AS order_date,
+       add_months(CAST(order_ts AS DATE), 12) AS warranty_end,
+       last_day(CAST(order_ts AS DATE)) AS month_end,
+       next_day(CAST(order_ts AS DATE), 'Mon') AS next_monday,
+       date_add(CAST(order_ts AS DATE), 7) AS plus_7_days
+FROM orders
+LIMIT 10
+--- result ---
++--------+----------+------------+----------+-----------+-----------+
+|order_id|order_date|warranty_end|month_end |next_monday|plus_7_days|
++--------+----------+------------+----------+-----------+-----------+
+|15001   |2025-09-29|2026-09-29  |2025-09-30|2025-10-06 |2025-10-06 |
+|15002   |2024-08-27|2025-08-27  |2024-08-31|2024-09-02 |2024-09-03 |
+|15003   |2026-07-27|2027-07-27  |2026-07-31|2026-08-03 |2026-08-03 |
+|15004   |2024-06-22|2025-06-22  |2024-06-30|2024-06-24 |2024-06-29 |
+|15005   |2026-09-16|2027-09-16  |2026-09-30|2026-09-21 |2026-09-23 |
+|15006   |2025-10-28|2026-10-28  |2025-10-31|2025-11-03 |2025-11-04 |
+|15007   |2026-09-24|2027-09-24  |2026-09-30|2026-09-28 |2026-10-01 |
+|15008   |2025-03-30|2026-03-30  |2025-03-31|2025-03-31 |2025-04-06 |
+|15009   |2024-12-24|2025-12-24  |2024-12-31|2024-12-30 |2024-12-31 |
+|15010   |2024-04-08|2025-04-08  |2024-04-30|2024-04-15 |2024-04-15 |
++--------+----------+------------+----------+-----------+-----------+
+
+
+=== Q4.9: Account age in days and whole months as of 2026-11-23.
+--- SQL ---
+SELECT customer_id, signup_date,
+       datediff(DATE'2026-11-23', signup_date) AS age_days,
+       CAST(floor(months_between(DATE'2026-11-23', signup_date)) AS INT) AS age_months
+FROM customers
+LIMIT 10
+--- result ---
++-----------+-----------+--------+----------+
+|customer_id|signup_date|age_days|age_months|
++-----------+-----------+--------+----------+
+|2501       |2025-09-15 |434     |14        |
+|2502       |2025-10-22 |397     |13        |
+|2503       |2024-10-02 |782     |25        |
+|2504       |2024-11-03 |750     |24        |
+|2505       |2026-05-16 |191     |6         |
+|2506       |2025-08-09 |471     |15        |
+|2507       |2025-01-16 |676     |22        |
+|2508       |2026-06-18 |158     |5         |
+|2509       |2023-06-30 |1242    |40        |
+|2510       |2026-02-06 |290     |9         |
++-----------+-----------+--------+----------+
+
+
+=== Q4.10: Bucket customers by tenure and count each bucket.
+--- SQL ---
+SELECT CASE WHEN months_between(DATE'2026-11-23', signup_date) < 6 THEN '0-6 months'
+            WHEN months_between(DATE'2026-11-23', signup_date) < 12 THEN '6-12 months'
+            WHEN months_between(DATE'2026-11-23', signup_date) < 24 THEN '1-2 years'
+            ELSE '2+ years' END AS tenure,
+       COUNT(*) AS customers
+FROM customers
+GROUP BY 1
+ORDER BY MIN(signup_date) DESC
+--- result ---
++-----------+---------+
+|tenure     |customers|
++-----------+---------+
+|0-6 months |577      |
+|6-12 months|666      |
+|1-2 years  |1275     |
+|2+ years   |2482     |
++-----------+---------+
+
+
+=== Q4.11: Interval arithmetic on timestamps, plus truncating to the hour.
+--- SQL ---
+SELECT event_ts,
+       event_ts + INTERVAL 30 MINUTES AS plus_30_min,
+       event_ts - INTERVAL 1 DAY AS minus_1_day,
+       CAST(event_ts AS DATE) AS event_date,
+       date_trunc('hour', event_ts) AS hour_bucket
+FROM web_events
+LIMIT 10
+--- result ---
++-------------------+-------------------+-------------------+----------+-------------------+
+|event_ts           |plus_30_min        |minus_1_day        |event_date|hour_bucket        |
++-------------------+-------------------+-------------------+----------+-------------------+
+|2026-11-13 03:39:24|2026-11-13 04:09:24|2026-11-12 03:39:24|2026-11-13|2026-11-13 03:00:00|
+|2026-11-13 03:40:27|2026-11-13 04:10:27|2026-11-12 03:40:27|2026-11-13|2026-11-13 03:00:00|
+|2026-11-13 03:41:14|2026-11-13 04:11:14|2026-11-12 03:41:14|2026-11-13|2026-11-13 03:00:00|
+|2026-09-30 17:32:15|2026-09-30 18:02:15|2026-09-29 17:32:15|2026-09-30|2026-09-30 17:00:00|
+|2026-09-30 17:33:24|2026-09-30 18:03:24|2026-09-29 17:33:24|2026-09-30|2026-09-30 17:00:00|
+|2026-09-30 17:34:04|2026-09-30 18:04:04|2026-09-29 17:34:04|2026-09-30|2026-09-30 17:00:00|
+|2026-09-30 17:34:55|2026-09-30 18:04:55|2026-09-29 17:34:55|2026-09-30|2026-09-30 17:00:00|
+|2026-09-30 17:36:01|2026-09-30 18:06:01|2026-09-29 17:36:01|2026-09-30|2026-09-30 17:00:00|
+|2026-09-30 17:36:56|2026-09-30 18:06:56|2026-09-29 17:36:56|2026-09-30|2026-09-30 17:00:00|
+|2026-09-30 17:38:14|2026-09-30 18:08:14|2026-09-29 17:38:14|2026-09-30|2026-09-30 17:00:00|
++-------------------+-------------------+-------------------+----------+-------------------+
+
+
+=== Q4.12: Parse and format dates from literals.
+--- SQL ---
+SELECT to_date('15/03/2026', 'dd/MM/yyyy') AS parsed_date,
+       to_timestamp('2026-03-15 14:30:00') AS parsed_ts,
+       make_date(2026, 3, 15) AS built_date,
+       unix_timestamp(TIMESTAMP'2026-03-15 14:30:00') AS epoch_seconds,
+       from_unixtime(1773585000) AS epoch_to_text,
+       date_format(DATE'2026-03-15', 'dd MMM yyyy') AS pretty
+--- result ---
++-----------+-------------------+----------+-------------+-------------------+-----------+
+|parsed_date|parsed_ts          |built_date|epoch_seconds|epoch_to_text      |pretty     |
++-----------+-------------------+----------+-------------+-------------------+-----------+
+|2026-03-15 |2026-03-15 14:30:00|2026-03-15|1773585000   |2026-03-15 14:30:00|15 Mar 2026|
++-----------+-------------------+----------+-------------+-------------------+-----------+
+
+
+=== Q4.13: For each logged-in user, how many days between first and last event?
+--- SQL ---
+SELECT user_id, MIN(event_ts) AS first_ts, MAX(event_ts) AS last_ts,
+       ROUND((unix_timestamp(MAX(event_ts)) - unix_timestamp(MIN(event_ts))) / 86400, 1) AS span_days
+FROM web_events
+WHERE user_id IS NOT NULL
+GROUP BY user_id
+ORDER BY span_days DESC
+LIMIT 10
+--- result ---
++-------+-------------------+-------------------+---------+
+|user_id|first_ts           |last_ts            |span_days|
++-------+-------------------+-------------------+---------+
+|4968   |2026-08-25 02:07:14|2026-11-22 22:08:25|89.8     |
+|3677   |2026-08-25 01:03:52|2026-11-22 18:37:17|89.7     |
+|2580   |2026-08-25 05:41:24|2026-11-22 19:58:43|89.6     |
+|752    |2026-08-25 00:39:10|2026-11-22 13:16:39|89.5     |
+|546    |2026-08-25 04:29:43|2026-11-22 06:51:37|89.1     |
+|2201   |2026-08-25 21:47:07|2026-11-22 15:40:51|88.7     |
+|586    |2026-08-26 00:43:35|2026-11-22 16:10:21|88.6     |
+|4934   |2026-08-25 14:56:14|2026-11-22 02:17:04|88.5     |
+|790    |2026-08-25 04:13:09|2026-11-21 17:09:07|88.5     |
+|691    |2026-08-26 10:27:18|2026-11-22 22:10:41|88.5     |
++-------+-------------------+-------------------+---------+
+
+
+=== Q4.14: Weekday vs weekend: total orders and orders per calendar day.
+--- SQL ---
+SELECT CASE WHEN dayofweek(order_ts) IN (1, 7) THEN 'weekend' ELSE 'weekday' END AS day_type,
+       COUNT(*) AS orders,
+       ROUND(COUNT(*) / COUNT(DISTINCT CAST(order_ts AS DATE)), 1) AS orders_per_day
+FROM orders
+GROUP BY 1
+--- result ---
++--------+------+--------------+
+|day_type|orders|orders_per_day|
++--------+------+--------------+
+|weekend |17065 |56.5          |
+|weekday |42935 |56.9          |
++--------+------+--------------+
+
+
+=== Q4.15: Timestamps are stored in UTC. Count orders by hour of day in India time.
+--- SQL ---
+SELECT hour(from_utc_timestamp(order_ts, 'Asia/Kolkata')) AS ist_hour, COUNT(*) AS orders
+FROM orders
+GROUP BY 1
+ORDER BY 1
+--- result ---
++--------+------+
+|ist_hour|orders|
++--------+------+
+|0       |2494  |
+|1       |2502  |
+|2       |2464  |
+|3       |2427  |
+|4       |2500  |
+|5       |2469  |
+|6       |2506  |
+|7       |2502  |
+|8       |2457  |
+|9       |2621  |
+|10      |2532  |
+|11      |2525  |
+|12      |2535  |
+|13      |2458  |
+|14      |2428  |
+|15      |2413  |
+|16      |2436  |
+|17      |2489  |
+|18      |2551  |
+|19      |2538  |
+|20      |2580  |
+|21      |2546  |
+|22      |2538  |
+|23      |2489  |
++--------+------+
+
+
+=== Q4.16: Orders per Indian fiscal year (April to March). Label by the year in which it starts.
+--- SQL ---
+SELECT CASE WHEN month(order_ts) >= 4 THEN year(order_ts) ELSE year(order_ts) - 1 END AS fiscal_year_start,
+       COUNT(*) AS orders
+FROM orders
+GROUP BY 1
+ORDER BY 1
+--- result ---
++-----------------+------+
+|fiscal_year_start|orders|
++-----------------+------+
+|2023             |5293  |
+|2024             |20662 |
+|2025             |20638 |
+|2026             |13407 |
++-----------------+------+
+
+
+=== Q4.17: Orders per week. date_trunc('week', ...) returns the Monday of that week.
+--- SQL ---
+SELECT CAST(date_trunc('week', order_ts) AS DATE) AS week_start, COUNT(*) AS orders
+FROM orders
+GROUP BY 1
+ORDER BY 1 DESC
+LIMIT 10
+--- result ---
++----------+------+
+|week_start|orders|
++----------+------+
+|2026-11-16|374   |
+|2026-11-09|403   |
+|2026-11-02|375   |
+|2026-10-26|402   |
+|2026-10-19|376   |
+|2026-10-12|415   |
+|2026-10-05|419   |
+|2026-09-28|416   |
+|2026-09-21|394   |
+|2026-09-14|406   |
++----------+------+
+
+
+################################################################################################
+LEVEL 5: JOINS
+################################################################################################
+
+=== Q5.1: Each order with the customer name (inner join).
+--- SQL ---
+SELECT o.order_id, c.customer_name, o.status
+FROM orders o
+JOIN customers c ON o.customer_id = c.customer_id
+LIMIT 10
+--- result ---
++--------+--------------+---------+
+|order_id|customer_name |status   |
++--------+--------------+---------+
+|15001   |Sai Reddy     |pending  |
+|15002   |Aisha Menon   |refunded |
+|15003   |Meera Sharma  |delivered|
+|15004   |Neha Gupta    |delivered|
+|15005   |Kavya Das     |delivered|
+|15006   |Riya Nair     |delivered|
+|15007   |Kavya Patel   |returned |
+|15008   |Karan Gupta   |returned |
+|15009   |  Priya Mehta |delivered|
+|15010   |Zoya Menon    |delivered|
++--------+--------------+---------+
+
+
+=== Q5.2: Orders per city.
+--- SQL ---
+SELECT c.city, COUNT(*) AS orders
+FROM orders o
+JOIN customers c ON o.customer_id = c.customer_id
+GROUP BY c.city
+ORDER BY orders DESC
+--- result ---
++---------+------+
+|city     |orders|
++---------+------+
+|Delhi    |6458  |
+|Jaipur   |6441  |
+|Ahmedabad|6307  |
+|Bengaluru|6119  |
+|Hyderabad|6075  |
+|Kochi    |6053  |
+|Pune     |5728  |
+|Chennai  |5591  |
+|Kolkata  |5535  |
+|Mumbai   |5375  |
++---------+------+
+
+
+=== Q5.3: Every customer with their order count, including customers with zero orders. COUNT(o.order_id) ignores the NULLs a LEFT JOIN creates, COUNT(*) would wrongly give 1.
+--- SQL ---
+SELECT c.customer_id, c.customer_name, COUNT(o.order_id) AS orders
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.customer_id
+GROUP BY c.customer_id, c.customer_name
+ORDER BY orders ASC, c.customer_id
+LIMIT 10
+--- result ---
++-----------+-------------+------+
+|customer_id|customer_name|orders|
++-----------+-------------+------+
+|3796       |Isha Kulkarni|0     |
+|2732       |Isha Gupta   |1     |
+|3588       |Neha Reddy   |1     |
+|3733       |Meera Reddy  |1     |
+|4238       |Arjun Patel  |1     |
+|4383       |Sai Joshi    |1     |
+|4698       |Meera Rao    |1     |
+|4850       |Meera Reddy  |1     |
+|2249       |Aditya Nair  |2     |
+|2476       |Neha Kulkarni|2     |
++-----------+-------------+------+
+
+
+=== Q5.4: (classic) Customers who never ordered. Three equivalent ways, check the counts match.
+--- SQL ---
+SELECT COUNT(*) AS never_ordered_leftjoin
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.customer_id
+WHERE o.order_id IS NULL
+--- result ---
++----------------------+
+|never_ordered_leftjoin|
++----------------------+
+|1                     |
++----------------------+
+
+--- SQL ---
+SELECT COUNT(*) AS never_ordered_not_exists
+FROM customers c
+WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.customer_id)
+--- result ---
++------------------------+
+|never_ordered_not_exists|
++------------------------+
+|1                       |
++------------------------+
+
+--- SQL ---
+SELECT COUNT(*) AS never_ordered_anti
+FROM customers c
+LEFT ANTI JOIN orders o ON o.customer_id = c.customer_id
+--- result ---
++------------------+
+|never_ordered_anti|
++------------------+
+|1                 |
++------------------+
+
+
+=== Q5.5: Data quality: orders whose customer_id does not exist in customers (orphans).
+--- SQL ---
+SELECT o.customer_id, COUNT(*) AS orphan_orders
+FROM orders o
+LEFT ANTI JOIN customers c ON o.customer_id = c.customer_id
+GROUP BY o.customer_id
+ORDER BY orphan_orders DESC
+LIMIT 10
+--- result ---
++-----------+-------------+
+|customer_id|orphan_orders|
++-----------+-------------+
+|5027       |11           |
+|5028       |10           |
+|5045       |10           |
+|5021       |10           |
+|5042       |10           |
+|5007       |10           |
+|5022       |10           |
+|5014       |9            |
+|5035       |9            |
+|5018       |9            |
++-----------+-------------+
+
+
+=== Q5.6: Customers who have at least one delivered order (semi join, no duplicate rows).
+--- SQL ---
+SELECT COUNT(*) AS customers_with_delivered
+FROM customers c
+LEFT SEMI JOIN orders o ON o.customer_id = c.customer_id AND o.status = 'delivered'
+--- result ---
++------------------------+
+|customers_with_delivered|
++------------------------+
+|4995                    |
++------------------------+
+
+
+=== Q5.7: Revenue by product category and year (three tables).
+--- SQL ---
+SELECT p.category, year(o.order_ts) AS yr, ROUND(SUM(i.quantity * i.unit_price), 2) AS revenue
+FROM order_items i
+JOIN orders o ON o.order_id = i.order_id
+JOIN products p ON p.product_id = i.product_id
+WHERE o.status NOT IN ('cancelled', 'refunded')
+GROUP BY p.category, year(o.order_ts)
+ORDER BY p.category, yr
+--- result ---
++--------------+----+----------+
+|category      |yr  |revenue   |
++--------------+----+----------+
+|Beauty        |2024|5660660.48|
+|Beauty        |2025|5660144.22|
+|Beauty        |2026|5008137.82|
+|Books         |2024|5097845.21|
+|Books         |2025|4866491.19|
+|Books         |2026|4449686.35|
+|Electronics   |2024|4995907.3 |
+|Electronics   |2025|5026680.28|
+|Electronics   |2026|4532873.13|
+|Fashion       |2024|4897244.24|
+|Fashion       |2025|4635860.72|
+|Fashion       |2026|4319563.35|
+|Grocery       |2024|2847501.01|
+|Grocery       |2025|2916500.42|
+|Grocery       |2026|2598000.13|
+|Home & Kitchen|2024|4818043.86|
+|Home & Kitchen|2025|4608093.8 |
+|Home & Kitchen|2026|4192054.58|
+|Sports        |2024|3648839.2 |
+|Sports        |2025|3613484.31|
+|Sports        |2026|3223452.33|
+|Toys          |2024|4287084.95|
+|Toys          |2025|4311626.69|
+|Toys          |2026|3895441.65|
++--------------+----+----------+
+
+
+=== Q5.8: Top 10 customers by revenue.
+--- SQL ---
+SELECT c.customer_id, c.customer_name, ROUND(SUM(i.quantity * i.unit_price), 2) AS revenue
+FROM customers c
+JOIN orders o ON o.customer_id = c.customer_id
+JOIN order_items i ON i.order_id = o.order_id
+WHERE o.status NOT IN ('cancelled', 'refunded')
+GROUP BY c.customer_id, c.customer_name
+ORDER BY revenue DESC
+LIMIT 10
+--- result ---
++-----------+-------------+---------+
+|customer_id|customer_name|revenue  |
++-----------+-------------+---------+
+|1          |Ishaan Patel |348375.26|
+|2          |Isha Kulkarni|181271.78|
+|6          |Riya Kulkarni|175695.88|
+|3          |Karan Gupta  |171406.76|
+|9          |Aarav Reddy  |154611.05|
+|4          |Isha Rao     |142389.68|
+|7          |Sai Joshi    |126147.39|
+|5          |Zoya Khan    |125884.69|
+|20         |Meera Menon  |122824.67|
+|13         |Vivaan Patel |121480.37|
++-----------+-------------+---------+
+
+
+=== Q5.9: Self join: each employee next to their manager, then employees who earn more than their manager.
+--- SQL ---
+SELECT e.emp_name, e.salary, m.emp_name AS manager_name, m.salary AS manager_salary
+FROM employees e
+JOIN employees m ON e.manager_id = m.emp_id
+WHERE e.salary > m.salary
+ORDER BY e.salary - m.salary DESC
+LIMIT 10
+--- result ---
++--------------+------+-------------+--------------+
+|emp_name      |salary|manager_name |manager_salary|
++--------------+------+-------------+--------------+
+|Arjun Gupta   |150000|Kavya Nair   |30000         |
+|Aarav Kulkarni|145000|Rohan Gupta  |35000         |
+|Sai Das       |145000|Rohan Gupta  |35000         |
+|Ananya Sharma |140000|Riya Gupta   |35000         |
+|Arjun Iyer    |135000|Sneha Khan   |35000         |
+|Tanvi Patel   |140000|Vivaan Sharma|40000         |
+|Rohan Joshi   |135000|Sai Mehta    |40000         |
+|Riya Reddy    |140000|Sneha Reddy  |50000         |
+|Ananya Das    |125000|Rohan Gupta  |35000         |
+|Neha Kulkarni |145000|Kavya Patel  |55000         |
++--------------+------+-------------+--------------+
+
+
+=== Q5.10: Self join several times: management chain (up to 3 levels) of employee 250.
+--- SQL ---
+SELECT e.emp_id, e.emp_name, m1.emp_name AS manager_1, m2.emp_name AS manager_2, m3.emp_name AS manager_3
+FROM employees e
+LEFT JOIN employees m1 ON e.manager_id = m1.emp_id
+LEFT JOIN employees m2 ON m1.manager_id = m2.emp_id
+LEFT JOIN employees m3 ON m2.manager_id = m3.emp_id
+WHERE e.emp_id = 250
+--- result ---
++------+-----------+---------+----------+-----------+
+|emp_id|emp_name   |manager_1|manager_2 |manager_3  |
++------+-----------+---------+----------+-----------+
+|250   |Karan Joshi|Rohan Rao|Priya Bose|Priya Patel|
++------+-----------+---------+----------+-----------+
+
+
+=== Q5.11: Who are the top 10 referrers? Self join customers on referrer_id.
+--- SQL ---
+SELECT r.customer_id AS referrer_id, r.customer_name AS referrer_name, COUNT(*) AS referred_customers
+FROM customers c
+JOIN customers r ON c.referrer_id = r.customer_id
+GROUP BY r.customer_id, r.customer_name
+ORDER BY referred_customers DESC, r.customer_id
+LIMIT 10
+--- result ---
++-----------+--------------+------------------+
+|referrer_id|referrer_name |referred_customers|
++-----------+--------------+------------------+
+|84         |Aarav Bose    |7                 |
+|35         |Vivaan Mehta  |5                 |
+|47         |Kavya Das     |5                 |
+|2464       |Tanvi Mehta   |5                 |
+|173        |Tanvi Khan    |4                 |
+|274        |Sneha Rao     |4                 |
+|628        |Aditya Mehta  |4                 |
+|705        |Sneha Rao     |4                 |
+|763        |  Tanvi Reddy |4                 |
+|1          |Ishaan Patel  |3                 |
++-----------+--------------+------------------+
+
+
+=== Q5.12: CROSS JOIN to build a complete segment x channel grid, so combinations with zero orders still show.
+--- SQL ---
+WITH seg AS (SELECT DISTINCT segment FROM customers),
+     ch AS (SELECT DISTINCT channel FROM orders),
+     cnt AS (SELECT c.segment, o.channel, COUNT(*) AS orders
+             FROM orders o JOIN customers c ON o.customer_id = c.customer_id
+             GROUP BY c.segment, o.channel)
+SELECT seg.segment, ch.channel, COALESCE(cnt.orders, 0) AS orders
+FROM seg
+CROSS JOIN ch
+LEFT JOIN cnt ON cnt.segment = seg.segment AND cnt.channel = ch.channel
+ORDER BY seg.segment, ch.channel
+--- result ---
++--------+-----------+------+
+|segment |channel    |orders|
++--------+-----------+------+
+|Bronze  |marketplace|2187  |
+|Bronze  |mobile_app |9412  |
+|Bronze  |store      |3300  |
+|Bronze  |web        |12210 |
+|Gold    |marketplace|884   |
+|Gold    |mobile_app |3957  |
+|Gold    |store      |1367  |
+|Gold    |web        |5134  |
+|Platinum|marketplace|326   |
+|Platinum|mobile_app |1436  |
+|Platinum|store      |466   |
+|Platinum|web        |1795  |
+|Silver  |marketplace|1418  |
+|Silver  |mobile_app |5982  |
+|Silver  |store      |2039  |
+|Silver  |web        |7769  |
++--------+-----------+------+
+
+
+=== Q5.13: Non-equi join: pairs of employees in the same department with the same salary.
+--- SQL ---
+SELECT a.dept, a.emp_name AS emp_a, b.emp_name AS emp_b, a.salary
+FROM employees a
+JOIN employees b ON a.dept = b.dept AND a.salary = b.salary AND a.emp_id < b.emp_id
+ORDER BY a.dept, a.salary
+LIMIT 10
+--- result ---
++----+-----------+------------+------+
+|dept|emp_a      |emp_b       |salary|
++----+-----------+------------+------+
+|Data|Tanvi Das  |Neha Iyer   |35000 |
+|Data|Priya Mehta|Aditya Iyer |50000 |
+|Data|Priya Singh|Ishaan Patel|55000 |
+|Data|Rohan Singh|Kavya Sharma|60000 |
+|Data|Rohan Singh|Kavya Bose  |60000 |
+|Data|Kavya Bose |Kavya Sharma|60000 |
+|Data|Kavya Mehta|Sai Kulkarni|85000 |
+|Data|Vivaan Das |Priya Patel |95000 |
+|Data|Kavya Singh|Sneha Patel |100000|
+|Data|Kavya Singh|Rohan Joshi |100000|
++----+-----------+------------+------+
+
+
+################################################################################################
+LEVEL 6: SUBQUERIES, CTEs, SET OPERATIONS
+################################################################################################
+
+=== Q6.1: Products priced above the average price (scalar subquery).
+--- SQL ---
+SELECT product_id, product_name, list_price
+FROM products
+WHERE list_price > (SELECT AVG(list_price) FROM products)
+ORDER BY list_price
+LIMIT 10
+--- result ---
++----------+----------------------+----------+
+|product_id|product_name          |list_price|
++----------+----------------------+----------+
+|82        |Home & Kitchen item 82|269.47    |
+|1         |Toys item 1           |271.8     |
+|69        |Toys item 69          |273.39    |
+|34        |Beauty item 34        |273.79    |
+|60        |Home & Kitchen item 60|280.26    |
+|39        |Fashion item 39       |280.59    |
+|31        |Home & Kitchen item 31|286.61    |
+|40        |Books item 40         |286.88    |
+|79        |Books item 79         |288.33    |
+|61        |Home & Kitchen item 61|289.87    |
++----------+----------------------+----------+
+
+
+=== Q6.2: Customers who have at least one cancelled order (IN subquery).
+--- SQL ---
+SELECT customer_id, customer_name
+FROM customers
+WHERE customer_id IN (SELECT customer_id FROM orders WHERE status = 'cancelled')
+LIMIT 10
+--- result ---
++-----------+-------------+
+|customer_id|customer_name|
++-----------+-------------+
+|2503       |Meera Rao    |
+|2504       |ANANYA PATEL |
+|2505       |Aisha Iyer   |
+|2506       |Isha Khan    |
+|2509       |Isha Das     |
+|2510       |Kavya Reddy  |
+|2512       |Meera Reddy  |
+|2513       |Priya Rao    |
+|2514       |Tanvi Singh  |
+|2517       |Aisha Singh  |
++-----------+-------------+
+
+
+=== Q6.3: Employees who earn more than their own department's average (correlated subquery).
+--- SQL ---
+SELECT emp_name, dept, salary
+FROM employees e
+WHERE salary > (SELECT AVG(salary) FROM employees x WHERE x.dept = e.dept)
+ORDER BY dept, salary DESC
+LIMIT 15
+--- result ---
++-------------+----+------+
+|emp_name     |dept|salary|
++-------------+----+------+
+|Diya Mehta   |Data|145000|
+|Arjun Joshi  |Data|145000|
+|Kavya Joshi  |Data|140000|
+|Tanvi Khan   |Data|140000|
+|Rohan Khan   |Data|140000|
+|Isha Kulkarni|Data|140000|
+|Tanvi Menon  |Data|140000|
+|Arjun Iyer   |Data|135000|
+|Arjun Iyer   |Data|135000|
+|Vivaan Gupta |Data|130000|
+|Sneha Bose   |Data|125000|
+|Ananya Bose  |Data|125000|
+|Aisha Iyer   |Data|125000|
+|Priya Iyer   |Data|125000|
+|Vivaan Nair  |Data|125000|
++-------------+----+------+
+
+
+=== Q6.4: Customers with an order in 2026 (EXISTS).
+--- SQL ---
+SELECT COUNT(*) AS customers_active_2026
+FROM customers c
+WHERE EXISTS (SELECT 1 FROM orders o
+              WHERE o.customer_id = c.customer_id AND o.order_ts >= '2026-01-01')
+--- result ---
++---------------------+
+|customers_active_2026|
++---------------------+
+|4772                 |
++---------------------+
+
+
+=== Q6.5: CTE: build order totals first, then average order value per channel.
+--- SQL ---
+WITH order_totals AS (
+  SELECT order_id, SUM(quantity * unit_price) AS order_total
+  FROM order_items
+  GROUP BY order_id
+)
+SELECT o.channel, COUNT(*) AS orders, ROUND(AVG(t.order_total), 2) AS avg_order_value
+FROM orders o
+JOIN order_totals t ON t.order_id = o.order_id
+GROUP BY o.channel
+ORDER BY avg_order_value DESC
+--- result ---
++-----------+------+---------------+
+|channel    |orders|avg_order_value|
++-----------+------+---------------+
+|store      |7205  |1956.68        |
+|mobile_app |20902 |1947.76        |
+|web        |27052 |1944.64        |
+|marketplace|4841  |1939.09        |
++-----------+------+---------------+
+
+
+=== Q6.6: Chained CTEs: customers whose total spend is above 3x the average customer spend.
+--- SQL ---
+WITH order_totals AS (
+  SELECT order_id, SUM(quantity * unit_price) AS order_total FROM order_items GROUP BY order_id
+),
+customer_spend AS (
+  SELECT o.customer_id, SUM(t.order_total) AS spend
+  FROM orders o JOIN order_totals t ON t.order_id = o.order_id
+  WHERE o.status NOT IN ('cancelled', 'refunded')
+  GROUP BY o.customer_id
+)
+SELECT customer_id, ROUND(spend, 2) AS spend
+FROM customer_spend
+WHERE spend > 3 * (SELECT AVG(spend) FROM customer_spend)
+ORDER BY spend DESC
+LIMIT 10
+--- result ---
++-----------+---------+
+|customer_id|spend    |
++-----------+---------+
+|1          |348375.26|
+|2          |181271.78|
+|6          |175695.88|
+|3          |171406.76|
+|9          |154611.05|
+|4          |142389.68|
+|7          |126147.39|
+|5          |125884.69|
+|20         |122824.67|
+|13         |121480.37|
++-----------+---------+
+
+
+=== Q6.7: UNION ALL stacks results and keeps duplicates. Orders vs web events per day.
+--- SQL ---
+SELECT 'order' AS source, CAST(order_ts AS DATE) AS d, COUNT(*) AS n FROM orders GROUP BY 2
+UNION ALL
+SELECT 'event', CAST(event_ts AS DATE), COUNT(*) FROM web_events GROUP BY 2
+ORDER BY d DESC, source
+LIMIT 10
+--- result ---
++------+----------+----+
+|source|d         |n   |
++------+----------+----+
+|event |2026-11-23|17  |
+|event |2026-11-22|2159|
+|order |2026-11-22|64  |
+|event |2026-11-21|1978|
+|order |2026-11-21|59  |
+|event |2026-11-20|2260|
+|order |2026-11-20|46  |
+|event |2026-11-19|2360|
+|order |2026-11-19|51  |
+|event |2026-11-18|2322|
++------+----------+----+
+
+
+=== Q6.8: UNION removes duplicates, UNION ALL does not. Compare the counts.
+--- SQL ---
+SELECT COUNT(*) AS union_all_rows
+FROM (SELECT segment FROM customers UNION ALL SELECT segment FROM customers) t
+--- result ---
++--------------+
+|union_all_rows|
++--------------+
+|10000         |
++--------------+
+
+--- SQL ---
+SELECT COUNT(*) AS union_rows
+FROM (SELECT segment FROM customers UNION SELECT segment FROM customers) t
+--- result ---
++----------+
+|union_rows|
++----------+
+|4         |
++----------+
+
+
+=== Q6.9: EXCEPT and INTERSECT: users seen in web events who never placed an order, and users who did both.
+--- SQL ---
+SELECT COUNT(*) AS browsers_without_orders
+FROM (SELECT DISTINCT user_id FROM web_events WHERE user_id IS NOT NULL
+      EXCEPT
+      SELECT DISTINCT customer_id FROM orders) t
+--- result ---
++-----------------------+
+|browsers_without_orders|
++-----------------------+
+|1                      |
++-----------------------+
+
+--- SQL ---
+SELECT COUNT(*) AS browsers_and_buyers
+FROM (SELECT DISTINCT user_id FROM web_events WHERE user_id IS NOT NULL
+      INTERSECT
+      SELECT DISTINCT customer_id FROM orders) t
+--- result ---
++-------------------+
+|browsers_and_buyers|
++-------------------+
+|4937               |
++-------------------+
+
+
+=== Q6.10: (classic) The NOT IN trap. referrer_id contains NULLs, so the first query returns 0, which is wrong.
+--- SQL ---
+SELECT COUNT(*) AS wrong_answer
+FROM customers
+WHERE customer_id NOT IN (SELECT referrer_id FROM customers)
+--- result ---
++------------+
+|wrong_answer|
++------------+
+|0           |
++------------+
+
+--- SQL ---
+SELECT COUNT(*) AS customers_who_never_referred
+FROM customers c
+WHERE NOT EXISTS (SELECT 1 FROM customers r WHERE r.referrer_id = c.customer_id)
+--- result ---
++----------------------------+
+|customers_who_never_referred|
++----------------------------+
+|3867                        |
++----------------------------+
+
+
+################################################################################################
+LEVEL 7: DATA MANIPULATION AND CLEANING
+Part A transforms messy values (strings, dates, JSON, arrays, pivot).
+Part B creates and loads tables (CTAS, INSERT).
+UPDATE, DELETE and MERGE need a Delta or Iceberg table, see the template in Level 11.
+################################################################################################
+
+=== Q7.1: Clean names: lower, trim, collapse repeated spaces, proper case.
+--- SQL ---
+SELECT raw_id, full_name,
+       initcap(regexp_replace(trim(lower(full_name)), '[ ]+', ' ')) AS clean_name
+FROM raw_signups
+LIMIT 10
+--- result ---
++------+---------------+--------------+
+|raw_id|full_name      |clean_name    |
++------+---------------+--------------+
+|1     |Tanvi Joshi    |Tanvi Joshi   |
+|2     |Ishaan Joshi   |Ishaan Joshi  |
+|3     |ananya patel   |Ananya Patel  |
+|4     |ananya joshi   |Ananya Joshi  |
+|5     |  Aarav Iyer   |Aarav Iyer    |
+|6     |Ananya Singh   |Ananya Singh  |
+|7     |SNEHA SHARMA   |Sneha Sharma  |
+|8     |Sneha Kulkarni |Sneha Kulkarni|
+|9     |ananya joshi   |Ananya Joshi  |
+|10    |SNEHA MENON    |Sneha Menon   |
++------+---------------+--------------+
+
+
+=== Q7.2: Standardise phone numbers: keep digits, take the last 10, add +91.
+--- SQL ---
+SELECT phone,
+       right(regexp_replace(phone, '[^0-9]', ''), 10) AS phone_10,
+       concat('+91', right(regexp_replace(phone, '[^0-9]', ''), 10)) AS phone_e164
+FROM raw_signups
+LIMIT 10
+--- result ---
++--------------+----------+-------------+
+|phone         |phone_10  |phone_e164   |
++--------------+----------+-------------+
+|9663667084    |9663667084|+919663667084|
+|+91-7280349605|7280349605|+917280349605|
+|+91-8184705800|8184705800|+918184705800|
+|65211 87222   |6521187222|+916521187222|
+|71406 49756   |7140649756|+917140649756|
+|+91-6260293489|6260293489|+916260293489|
+|7784532527    |7784532527|+917784532527|
+|+91-8418982897|8418982897|+918418982897|
+|71583 95875   |7158395875|+917158395875|
+|9111669532    |9111669532|+919111669532|
++--------------+----------+-------------+
+
+
+=== Q7.3: (classic) Parse a date column that has three different formats.
+--- SQL ---
+SELECT signup_date_str,
+       CASE WHEN signup_date_str RLIKE '^[0-9]{4}-' THEN to_date(signup_date_str, 'yyyy-MM-dd')
+            WHEN signup_date_str RLIKE '^[0-9]{2}/' THEN to_date(signup_date_str, 'dd/MM/yyyy')
+            ELSE to_date(signup_date_str, 'MMM d, yyyy') END AS signup_date
+FROM raw_signups
+LIMIT 10
+--- result ---
++---------------+-----------+
+|signup_date_str|signup_date|
++---------------+-----------+
+|02/01/2024     |2024-01-02 |
+|2025-05-28     |2025-05-28 |
+|2024-08-10     |2024-08-10 |
+|Aug 16, 2025   |2025-08-16 |
+|2025-10-30     |2025-10-30 |
+|06/05/2025     |2025-05-06 |
+|14/11/2025     |2025-11-14 |
+|01/10/2025     |2025-10-01 |
+|2024-06-06     |2024-06-06 |
+|2024-02-28     |2024-02-28 |
++---------------+-----------+
+
+
+=== Q7.4: Turn amount text like 1,234.50 into a decimal and total it.
+--- SQL ---
+SELECT ROUND(SUM(CAST(regexp_replace(amount_str, ',', '') AS DECIMAL(12, 2))), 2) AS total_amount
+FROM raw_signups
+--- result ---
++------------+
+|total_amount|
++------------+
+|20330708.41 |
++------------+
+
+
+=== Q7.5: One row per tag: split a comma separated string and explode it.
+--- SQL ---
+SELECT raw_id, trim(tag) AS tag
+FROM raw_signups
+LATERAL VIEW explode(split(tags, ',')) t AS tag
+WHERE tags IS NOT NULL
+LIMIT 10
+--- result ---
++------+----------+
+|raw_id|tag       |
++------+----------+
+|1     |referral  |
+|1     |vip       |
+|1     |promo     |
+|2     |newsletter|
+|2     |corporate |
+|2     |promo     |
+|3     |corporate |
+|3     |student   |
+|4     |promo     |
+|4     |newsletter|
++------+----------+
+
+
+=== Q7.6: Most common tags.
+--- SQL ---
+SELECT trim(tag) AS tag, COUNT(*) AS uses
+FROM raw_signups
+LATERAL VIEW explode(split(tags, ',')) t AS tag
+WHERE tags IS NOT NULL
+GROUP BY trim(tag)
+ORDER BY uses DESC
+--- result ---
++----------+----+
+|tag       |uses|
++----------+----+
+|gift      |598 |
+|promo     |597 |
+|corporate |576 |
+|newsletter|573 |
+|vip       |572 |
+|mobile    |565 |
+|referral  |549 |
+|student   |540 |
++----------+----+
+
+
+=== Q7.7: Roll rows back up: the distinct channels each customer has used, as one sorted text value.
+--- SQL ---
+SELECT customer_id, concat_ws(',', sort_array(collect_set(channel))) AS channels_used
+FROM orders
+GROUP BY customer_id
+ORDER BY customer_id
+LIMIT 10
+--- result ---
++-----------+--------------------------------+
+|customer_id|channels_used                   |
++-----------+--------------------------------+
+|1          |marketplace,mobile_app,store,web|
+|2          |marketplace,mobile_app,store,web|
+|3          |marketplace,mobile_app,store,web|
+|4          |marketplace,mobile_app,store,web|
+|5          |marketplace,mobile_app,store,web|
+|6          |marketplace,mobile_app,store,web|
+|7          |marketplace,mobile_app,store,web|
+|8          |marketplace,mobile_app,store,web|
+|9          |marketplace,mobile_app,store,web|
+|10         |marketplace,mobile_app,store,web|
++-----------+--------------------------------+
+
+
+=== Q7.8: Read JSON text. get_json_object for quick picks, from_json for a proper struct.
+--- SQL ---
+SELECT event_id,
+       get_json_object(properties, '$.utm_source') AS utm_source,
+       CAST(get_json_object(properties, '$.value') AS DOUBLE) AS value
+FROM web_events
+LIMIT 10
+--- result ---
++--------+----------+------+
+|event_id|utm_source|value |
++--------+----------+------+
+|1875101 |organic   |195.0 |
+|1875102 |organic   |221.42|
+|1875103 |organic   |91.23 |
+|1875201 |organic   |371.8 |
+|1875202 |organic   |461.06|
+|1875203 |organic   |267.82|
+|1875204 |organic   |178.6 |
+|1875205 |organic   |239.02|
+|1875206 |organic   |180.25|
+|1875207 |organic   |364.12|
++--------+----------+------+
+
+--- SQL ---
+SELECT event_id, p.utm_source, p.device, p.value
+FROM (SELECT event_id, from_json(properties, 'utm_source STRING, device STRING, value DOUBLE') AS p
+      FROM web_events) t
+LIMIT 10
+--- result ---
++--------+----------+-------+------+
+|event_id|utm_source|device |value |
++--------+----------+-------+------+
+|1875101 |organic   |desktop|195.0 |
+|1875102 |organic   |desktop|221.42|
+|1875103 |organic   |desktop|91.23 |
+|1875201 |organic   |mobile |371.8 |
+|1875202 |organic   |mobile |461.06|
+|1875203 |organic   |mobile |267.82|
+|1875204 |organic   |mobile |178.6 |
+|1875205 |organic   |mobile |239.02|
+|1875206 |organic   |mobile |180.25|
+|1875207 |organic   |mobile |364.12|
++--------+----------+-------+------+
+
+
+=== Q7.9: Pivot rows into columns: order counts per channel for three statuses.
+--- SQL ---
+SELECT *
+FROM (SELECT channel, status, order_id FROM orders)
+PIVOT (COUNT(order_id) FOR status IN ('delivered', 'cancelled', 'returned'))
+ORDER BY channel
+--- result ---
++-----------+---------+---------+--------+
+|channel    |delivered|cancelled|returned|
++-----------+---------+---------+--------+
+|marketplace|3359     |350      |329     |
+|mobile_app |14664    |1431     |1260    |
+|store      |5008     |505      |464     |
+|web        |18920    |1867     |1636    |
++-----------+---------+---------+--------+
+
+
+=== Q7.10: Unpivot columns back into rows with stack.
+--- SQL ---
+WITH p AS (
+  SELECT * FROM (SELECT channel, status, order_id FROM orders)
+  PIVOT (COUNT(order_id) FOR status IN ('delivered', 'cancelled', 'returned'))
+)
+SELECT channel, stack(3, 'delivered', delivered, 'cancelled', cancelled, 'returned', returned) AS (status, n)
+FROM p
+ORDER BY channel, status
+--- result ---
++-----------+---------+-----+
+|channel    |status   |n    |
++-----------+---------+-----+
+|marketplace|cancelled|350  |
+|marketplace|delivered|3359 |
+|marketplace|returned |329  |
+|mobile_app |cancelled|1431 |
+|mobile_app |delivered|14664|
+|mobile_app |returned |1260 |
+|store      |cancelled|505  |
+|store      |delivered|5008 |
+|store      |returned |464  |
+|web        |cancelled|1867 |
+|web        |delivered|18920|
+|web        |returned |1636 |
++-----------+---------+-----+
+
+
+=== Q7.11: Arrays and higher-order functions: transform, filter, aggregate, exists.
+--- SQL ---
+SELECT transform(array(1, 2, 3, 4), x -> x * 10) AS times_ten,
+       filter(array(1, 2, 3, 4), x -> x % 2 = 0) AS evens,
+       aggregate(array(1, 2, 3, 4), 0, (acc, x) -> acc + x) AS total,
+       exists(array(1, 2, 3), x -> x > 2) AS has_big
+--- result ---
++----------------+------+-----+-------+
+|times_ten       |evens |total|has_big|
++----------------+------+-----+-------+
+|[10, 20, 30, 40]|[2, 4]|10   |true   |
++----------------+------+-----+-------+
+
+
+=== Q7.12: Arrays on real data: build a basket per order, then count orders containing both product 1 and product 2.
+--- SQL ---
+WITH baskets AS (
+  SELECT order_id, collect_set(product_id) AS products FROM order_items GROUP BY order_id
+)
+SELECT COUNT(*) AS orders_with_both, MAX(size(products)) AS biggest_basket
+FROM baskets
+WHERE array_contains(products, 1) AND array_contains(products, 2)
+--- result ---
++----------------+--------------+
+|orders_with_both|biggest_basket|
++----------------+--------------+
+|9               |5             |
++----------------+--------------+
+
+
+=== Q7.13: Safe casting: try_cast returns NULL instead of failing on bad text (Spark 3.4+).
+--- SQL ---
+SELECT try_cast('abc' AS INT) AS bad_value, try_cast('42' AS INT) AS good_value
+--- result ---
++---------+----------+
+|bad_value|good_value|
++---------+----------+
+|NULL     |42        |
++---------+----------+
+
+
+=== Q7.14: Part B. A reusable named result: a temporary view.
+--- SQL ---
+CREATE OR REPLACE TEMP VIEW order_totals AS
+SELECT order_id, SUM(quantity * unit_price) AS order_total
+FROM order_items
+GROUP BY order_id
+--- result ---
+--- SQL ---
+SELECT * FROM order_totals ORDER BY order_total DESC LIMIT 5
+--- result ---
++--------+-----------------+
+|order_id|order_total      |
++--------+-----------------+
+|50565   |7783.139999999999|
+|20608   |7767.280000000001|
+|23620   |7725.340000000001|
+|2126    |7720.290000000001|
+|40676   |7716.73          |
++--------+-----------------+
+
+
+=== Q7.15: Part B. Create a saved table with CTAS, load more rows, then rebuild it safely.
+--- SQL ---
+DROP TABLE IF EXISTS gold_daily_sales
+--- result ---
+--- SQL ---
+CREATE TABLE gold_daily_sales USING parquet AS
+SELECT CAST(o.order_ts AS DATE) AS sale_date, o.channel,
+       COUNT(DISTINCT o.order_id) AS orders,
+       ROUND(SUM(i.quantity * i.unit_price), 2) AS revenue
+FROM orders o
+JOIN order_items i ON i.order_id = o.order_id
+WHERE o.status NOT IN ('cancelled', 'refunded')
+GROUP BY CAST(o.order_ts AS DATE), o.channel
+--- result ---
+--- SQL ---
+SELECT COUNT(*) AS rows_in_table FROM gold_daily_sales
+--- result ---
++-------------+
+|rows_in_table|
++-------------+
+|4209         |
++-------------+
+
+--- SQL ---
+INSERT INTO gold_daily_sales VALUES (DATE'2026-11-24', 'web', 0, 0.0)
+--- result ---
+--- SQL ---
+-- Re-running a load must not double count. INSERT OVERWRITE replaces the table with the query result.
+INSERT OVERWRITE TABLE gold_daily_sales
+SELECT CAST(o.order_ts AS DATE) AS sale_date, o.channel,
+       COUNT(DISTINCT o.order_id) AS orders,
+       ROUND(SUM(i.quantity * i.unit_price), 2) AS revenue
+FROM orders o
+JOIN order_items i ON i.order_id = o.order_id
+WHERE o.status NOT IN ('cancelled', 'refunded')
+GROUP BY CAST(o.order_ts AS DATE), o.channel
+--- result ---
+--- SQL ---
+SELECT COUNT(*) AS rows_after_rebuild FROM gold_daily_sales
+--- result ---
++------------------+
+|rows_after_rebuild|
++------------------+
+|4209              |
++------------------+
+
+
+################################################################################################
+LEVEL 8: WINDOW FUNCTIONS
+Shape: function() OVER (PARTITION BY group ORDER BY sort ROWS BETWEEN ... AND ...)
+Windows keep every row, GROUP BY collapses rows. Windows run after WHERE and GROUP BY.
+################################################################################################
+
+=== Q8.1: Number each customer's orders in time order.
+--- SQL ---
+SELECT customer_id, order_id, order_ts,
+       ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_ts, order_id) AS order_number
+FROM orders
+ORDER BY customer_id, order_number
+LIMIT 15
+--- result ---
++-----------+--------+-------------------+------------+
+|customer_id|order_id|order_ts           |order_number|
++-----------+--------+-------------------+------------+
+|1          |5445    |2024-01-02 10:54:57|1           |
+|1          |45974   |2024-01-07 12:56:44|2           |
+|1          |39071   |2024-01-13 16:45:13|3           |
+|1          |46393   |2024-01-18 17:58:59|4           |
+|1          |31019   |2024-01-23 09:26:10|5           |
+|1          |56675   |2024-01-26 00:49:51|6           |
+|1          |39778   |2024-02-08 07:14:56|7           |
+|1          |38501   |2024-02-11 20:27:22|8           |
+|1          |58093   |2024-02-25 16:04:12|9           |
+|1          |34561   |2024-02-26 01:18:46|10          |
+|1          |42160   |2024-03-07 03:10:00|11          |
+|1          |53250   |2024-03-12 22:05:16|12          |
+|1          |4075    |2024-03-14 05:46:23|13          |
+|1          |38288   |2024-03-14 06:33:27|14          |
+|1          |50963   |2024-03-26 18:01:31|15          |
++-----------+--------+-------------------+------------+
+
+
+=== Q8.2: (classic) Latest order per customer. Always add a tiebreaker to the ORDER BY.
+--- SQL ---
+WITH ranked AS (
+  SELECT o.*, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_ts DESC, order_id DESC) AS rn
+  FROM orders o
+)
+SELECT order_id, customer_id, order_ts, status
+FROM ranked
+WHERE rn = 1
+ORDER BY customer_id
+LIMIT 15
+--- result ---
++--------+-----------+-------------------+---------+
+|order_id|customer_id|order_ts           |status   |
++--------+-----------+-------------------+---------+
+|47971   |1          |2026-11-17 14:51:25|delivered|
+|7662    |2          |2026-11-12 22:07:58|delivered|
+|42558   |3          |2026-11-19 04:59:59|shipped  |
+|13132   |4          |2026-11-22 11:35:00|pending  |
+|23870   |5          |2026-11-18 03:34:24|delivered|
+|57370   |6          |2026-10-31 19:52:02|delivered|
+|5822    |7          |2026-11-08 04:11:35|returned |
+|17142   |8          |2026-10-02 06:34:31|shipped  |
+|33879   |9          |2026-11-22 04:28:47|refunded |
+|36942   |10         |2026-10-24 11:32:26|returned |
+|47670   |11         |2026-08-18 06:48:34|delivered|
+|6158    |12         |2026-11-11 20:11:34|delivered|
+|45764   |13         |2026-10-01 07:26:42|delivered|
+|4692    |14         |2026-11-13 16:02:09|delivered|
+|45702   |15         |2026-10-20 15:20:13|delivered|
++--------+-----------+-------------------+---------+
+
+
+=== Q8.3: (classic) Top 3 products by revenue inside each category.
+--- SQL ---
+WITH rev AS (
+  SELECT p.category, p.product_id, SUM(i.quantity * i.unit_price) AS revenue
+  FROM order_items i
+  JOIN products p ON p.product_id = i.product_id
+  GROUP BY p.category, p.product_id
+),
+ranked AS (
+  SELECT category, product_id, revenue,
+         DENSE_RANK() OVER (PARTITION BY category ORDER BY revenue DESC) AS rnk
+  FROM rev
+)
+SELECT category, product_id, ROUND(revenue, 2) AS revenue, rnk
+FROM ranked
+WHERE rnk <= 3
+ORDER BY category, rnk
+--- result ---
++--------------+----------+----------+---+
+|category      |product_id|revenue   |rnk|
++--------------+----------+----------+---+
+|Beauty        |27        |1089675.93|1  |
+|Beauty        |43        |1054196.39|2  |
+|Beauty        |170       |1026511.49|3  |
+|Books         |47        |1147356.46|1  |
+|Books         |23        |1091808.65|2  |
+|Books         |134       |1034129.85|3  |
+|Electronics   |117       |1125611.56|1  |
+|Electronics   |89        |1048048.29|2  |
+|Electronics   |116       |994927.14 |3  |
+|Fashion       |161       |1098368.98|1  |
+|Fashion       |66        |1089643.53|2  |
+|Fashion       |141       |1029718.16|3  |
+|Grocery       |111       |1076590.78|1  |
+|Grocery       |84        |1014289.09|2  |
+|Grocery       |136       |838495.65 |3  |
+|Home & Kitchen|106       |1132069.0 |1  |
+|Home & Kitchen|121       |1048367.31|2  |
+|Home & Kitchen|52        |1008561.88|3  |
+|Sports        |166       |1151739.71|1  |
+|Sports        |133       |1018179.09|2  |
+|Sports        |190       |1014882.62|3  |
+|Toys          |124       |1167673.95|1  |
+|Toys          |200       |1061163.6 |2  |
+|Toys          |20        |1007976.28|3  |
++--------------+----------+----------+---+
+
+
+=== Q8.4: ROW_NUMBER vs RANK vs DENSE_RANK when salaries tie. Notice the named WINDOW clause.
+--- SQL ---
+SELECT dept, emp_name, salary,
+       ROW_NUMBER() OVER w AS row_num,
+       RANK() OVER w AS rnk,
+       DENSE_RANK() OVER w AS dense_rnk
+FROM employees
+WINDOW w AS (PARTITION BY dept ORDER BY salary DESC)
+ORDER BY dept, salary DESC, emp_name
+LIMIT 30
+--- result ---
++----+--------------+------+-------+---+---------+
+|dept|emp_name      |salary|row_num|rnk|dense_rnk|
++----+--------------+------+-------+---+---------+
+|Data|Arjun Joshi   |145000|2      |1  |1        |
+|Data|Diya Mehta    |145000|1      |1  |1        |
+|Data|Isha Kulkarni |140000|6      |3  |2        |
+|Data|Kavya Joshi   |140000|3      |3  |2        |
+|Data|Rohan Khan    |140000|5      |3  |2        |
+|Data|Tanvi Khan    |140000|4      |3  |2        |
+|Data|Tanvi Menon   |140000|7      |3  |2        |
+|Data|Arjun Iyer    |135000|8      |8  |3        |
+|Data|Arjun Iyer    |135000|9      |8  |3        |
+|Data|Vivaan Gupta  |130000|10     |10 |4        |
+|Data|Aditya Khan   |125000|16     |11 |5        |
+|Data|Aisha Iyer    |125000|14     |11 |5        |
+|Data|Ananya Bose   |125000|13     |11 |5        |
+|Data|Arjun Patel   |125000|17     |11 |5        |
+|Data|Priya Iyer    |125000|12     |11 |5        |
+|Data|Sneha Bose    |125000|11     |11 |5        |
+|Data|Vivaan Nair   |125000|15     |11 |5        |
+|Data|Rohan Joshi   |110000|19     |18 |6        |
+|Data|Tanvi Singh   |110000|18     |18 |6        |
+|Data|Zoya Rao      |110000|20     |18 |6        |
+|Data|Ishaan Joshi  |105000|22     |21 |7        |
+|Data|Meera Kulkarni|105000|21     |21 |7        |
+|Data|Kavya Singh   |100000|23     |23 |8        |
+|Data|Rohan Joshi   |100000|24     |23 |8        |
+|Data|Sneha Patel   |100000|25     |23 |8        |
+|Data|Priya Patel   |95000 |27     |26 |9        |
+|Data|Vivaan Das    |95000 |26     |26 |9        |
+|Data|Diya Iyer     |90000 |28     |28 |10       |
+|Data|Kavya Mehta   |85000 |29     |29 |11       |
+|Data|Sai Kulkarni  |85000 |30     |29 |11       |
++----+--------------+------+-------+---+---------+
+
+
+=== Q8.5: (classic) Second highest salary in each department.
+--- SQL ---
+SELECT DISTINCT dept, salary
+FROM (SELECT dept, salary, DENSE_RANK() OVER (PARTITION BY dept ORDER BY salary DESC) AS r
+      FROM employees) t
+WHERE r = 2
+ORDER BY dept
+--- result ---
++-----------+------+
+|dept       |salary|
++-----------+------+
+|Data       |140000|
+|Engineering|140000|
+|Finance    |140000|
+|HR         |130000|
+|Marketing  |145000|
+|Operations |145000|
+|Sales      |145000|
+|Support    |140000|
++-----------+------+
+
+
+=== Q8.6: Daily revenue with a running (cumulative) total.
+--- SQL ---
+WITH daily AS (
+  SELECT CAST(o.order_ts AS DATE) AS d, SUM(i.quantity * i.unit_price) AS revenue
+  FROM orders o JOIN order_items i ON i.order_id = o.order_id
+  WHERE o.status NOT IN ('cancelled', 'refunded')
+  GROUP BY CAST(o.order_ts AS DATE)
+)
+SELECT d, ROUND(revenue, 2) AS revenue,
+       ROUND(SUM(revenue) OVER (ORDER BY d ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 2) AS running_revenue
+FROM daily
+ORDER BY d
+LIMIT 15
+--- result ---
++----------+---------+---------------+
+|d         |revenue  |running_revenue|
++----------+---------+---------------+
+|2024-01-01|85908.55 |85908.55       |
+|2024-01-02|97709.44 |183617.99      |
+|2024-01-03|110462.04|294080.03      |
+|2024-01-04|78773.95 |372853.98      |
+|2024-01-05|97416.91 |470270.89      |
+|2024-01-06|88180.36 |558451.25      |
+|2024-01-07|110757.86|669209.11      |
+|2024-01-08|81002.48 |750211.59      |
+|2024-01-09|97236.41 |847448.0       |
+|2024-01-10|92238.41 |939686.41      |
+|2024-01-11|102116.14|1041802.55     |
+|2024-01-12|134652.62|1176455.17     |
+|2024-01-13|114737.55|1291192.72     |
+|2024-01-14|75010.07 |1366202.79     |
+|2024-01-15|127858.35|1494061.14     |
++----------+---------+---------------+
+
+
+=== Q8.7: (classic) Days since the customer's previous order using LAG.
+--- SQL ---
+WITH o AS (
+  SELECT customer_id, order_id, CAST(order_ts AS DATE) AS order_date,
+         LAG(CAST(order_ts AS DATE)) OVER (PARTITION BY customer_id ORDER BY order_ts, order_id) AS prev_order_date
+  FROM orders
+  WHERE status <> 'cancelled'
+)
+SELECT customer_id, order_id, order_date, prev_order_date,
+       datediff(order_date, prev_order_date) AS days_since_previous
+FROM o
+ORDER BY customer_id, order_date
+LIMIT 15
+--- result ---
++-----------+--------+----------+---------------+-------------------+
+|customer_id|order_id|order_date|prev_order_date|days_since_previous|
++-----------+--------+----------+---------------+-------------------+
+|1          |5445    |2024-01-02|NULL           |NULL               |
+|1          |45974   |2024-01-07|2024-01-02     |5                  |
+|1          |39071   |2024-01-13|2024-01-07     |6                  |
+|1          |46393   |2024-01-18|2024-01-13     |5                  |
+|1          |31019   |2024-01-23|2024-01-18     |5                  |
+|1          |56675   |2024-01-26|2024-01-23     |3                  |
+|1          |39778   |2024-02-08|2024-01-26     |13                 |
+|1          |38501   |2024-02-11|2024-02-08     |3                  |
+|1          |58093   |2024-02-25|2024-02-11     |14                 |
+|1          |34561   |2024-02-26|2024-02-25     |1                  |
+|1          |42160   |2024-03-07|2024-02-26     |10                 |
+|1          |53250   |2024-03-12|2024-03-07     |5                  |
+|1          |4075    |2024-03-14|2024-03-12     |2                  |
+|1          |38288   |2024-03-14|2024-03-14     |0                  |
+|1          |50963   |2024-03-26|2024-03-14     |12                 |
++-----------+--------+----------+---------------+-------------------+
+
+
+=== Q8.8: (classic) Month over month revenue growth percent.
+--- SQL ---
+WITH monthly AS (
+  SELECT CAST(date_trunc('month', o.order_ts) AS DATE) AS month_start,
+         SUM(i.quantity * i.unit_price) AS revenue
+  FROM orders o JOIN order_items i ON i.order_id = o.order_id
+  WHERE o.status NOT IN ('cancelled', 'refunded')
+  GROUP BY 1
+)
+SELECT month_start, ROUND(revenue, 2) AS revenue,
+       ROUND(LAG(revenue) OVER (ORDER BY month_start), 2) AS prev_revenue,
+       ROUND(100.0 * (revenue - LAG(revenue) OVER (ORDER BY month_start))
+             / LAG(revenue) OVER (ORDER BY month_start), 2) AS mom_growth_pct
+FROM monthly
+ORDER BY month_start
+--- result ---
++-----------+----------+------------+--------------+
+|month_start|revenue   |prev_revenue|mom_growth_pct|
++-----------+----------+------------+--------------+
+|2024-01-01 |3136537.93|NULL        |NULL          |
+|2024-02-01 |2950685.7 |3136537.93  |-5.93         |
+|2024-03-01 |3076847.69|2950685.7   |4.28          |
+|2024-04-01 |3085542.33|3076847.69  |0.28          |
+|2024-05-01 |3021941.18|3085542.33  |-2.06         |
+|2024-06-01 |2883333.52|3021941.18  |-4.59         |
+|2024-07-01 |3029552.63|2883333.52  |5.07          |
+|2024-08-01 |3095913.16|3029552.63  |2.19          |
+|2024-09-01 |2849712.49|3095913.16  |-7.95         |
+|2024-10-01 |3066608.83|2849712.49  |7.61          |
+|2024-11-01 |2980254.34|3066608.83  |-2.82         |
+|2024-12-01 |3076196.45|2980254.34  |3.22          |
+|2025-01-01 |2968515.8 |3076196.45  |-3.5          |
+|2025-02-01 |2817470.18|2968515.8   |-5.09         |
+|2025-03-01 |2892158.98|2817470.18  |2.65          |
+|2025-04-01 |3127201.84|2892158.98  |8.13          |
+|2025-05-01 |3005090.55|3127201.84  |-3.9          |
+|2025-06-01 |2941350.83|3005090.55  |-2.12         |
+|2025-07-01 |3012243.48|2941350.83  |2.41          |
+|2025-08-01 |2940847.21|3012243.48  |-2.37         |
+|2025-09-01 |2895885.01|2940847.21  |-1.53         |
+|2025-10-01 |3040205.56|2895885.01  |4.98          |
+|2025-11-01 |2913649.81|3040205.56  |-4.16         |
+|2025-12-01 |3084262.38|2913649.81  |5.86          |
+|2026-01-01 |3015529.82|3084262.38  |-2.23         |
+|2026-02-01 |2757551.36|3015529.82  |-8.55         |
+|2026-03-01 |3159044.7 |2757551.36  |14.56         |
+|2026-04-01 |3029920.63|3159044.7   |-4.09         |
+|2026-05-01 |3030878.06|3029920.63  |0.03          |
+|2026-06-01 |3057112.27|3030878.06  |0.87          |
+|2026-07-01 |2931239.86|3057112.27  |-4.12         |
+|2026-08-01 |2990314.21|2931239.86  |2.02          |
+|2026-09-01 |2996588.78|2990314.21  |0.21          |
+|2026-10-01 |3127587.32|2996588.78  |4.37          |
+|2026-11-01 |2123442.33|3127587.32  |-32.11        |
++-----------+----------+------------+--------------+
+
+
+=== Q8.9: Share of total: each category's percent of all revenue.
+--- SQL ---
+WITH cat AS (
+  SELECT p.category, SUM(i.quantity * i.unit_price) AS revenue
+  FROM order_items i JOIN products p ON p.product_id = i.product_id
+  GROUP BY p.category
+)
+SELECT category, ROUND(revenue, 2) AS revenue,
+       ROUND(100.0 * revenue / SUM(revenue) OVER (), 2) AS pct_of_total
+FROM cat
+ORDER BY revenue DESC
+--- result ---
++--------------+-------------+------------+
+|category      |revenue      |pct_of_total|
++--------------+-------------+------------+
+|Beauty        |1.828375582E7|15.65       |
+|Electronics   |1.63928682E7 |14.03       |
+|Books         |1.616162876E7|13.84       |
+|Fashion       |1.552344122E7|13.29       |
+|Home & Kitchen|1.532898549E7|13.12       |
+|Toys          |1.399817538E7|11.98       |
+|Sports        |1.174981099E7|10.06       |
+|Grocery       |9364838.63   |8.02        |
++--------------+-------------+------------+
+
+
+=== Q8.10: 7-day moving average of daily revenue, by rows and by true calendar days. The RANGE version orders by a day number so missing days are handled correctly.
+--- SQL ---
+WITH daily AS (
+  SELECT CAST(o.order_ts AS DATE) AS d, SUM(i.quantity * i.unit_price) AS revenue
+  FROM orders o JOIN order_items i ON i.order_id = o.order_id
+  WHERE o.status NOT IN ('cancelled', 'refunded')
+  GROUP BY CAST(o.order_ts AS DATE)
+)
+SELECT d, ROUND(revenue, 2) AS revenue,
+       ROUND(AVG(revenue) OVER (ORDER BY d ROWS BETWEEN 6 PRECEDING AND CURRENT ROW), 2) AS ma7_rows,
+       ROUND(AVG(revenue) OVER (ORDER BY unix_date(d) RANGE BETWEEN 6 PRECEDING AND CURRENT ROW), 2) AS ma7_days
+FROM daily
+ORDER BY d DESC
+LIMIT 10
+--- result ---
++----------+---------+---------+---------+
+|d         |revenue  |ma7_rows |ma7_days |
++----------+---------+---------+---------+
+|2026-11-22|113329.34|87547.24 |87547.24 |
+|2026-11-21|96535.42 |85002.96 |85002.96 |
+|2026-11-20|66829.01 |84979.47 |84979.47 |
+|2026-11-19|79602.13 |92644.75 |92644.75 |
+|2026-11-18|89877.65 |97477.45 |97477.45 |
+|2026-11-17|77606.76 |97175.65 |97175.65 |
+|2026-11-16|89050.39 |100153.62|100153.62|
+|2026-11-15|95519.33 |101215.92|101215.92|
+|2026-11-14|96371.05 |102054.26|102054.26|
+|2026-11-13|120485.94|103754.77|103754.77|
++----------+---------+---------+---------+
+
+
+=== Q8.11: NTILE: split buyers into 4 spend quartiles and summarise each.
+--- SQL ---
+WITH spend AS (
+  SELECT o.customer_id, SUM(i.quantity * i.unit_price) AS spend
+  FROM orders o JOIN order_items i ON i.order_id = o.order_id
+  WHERE o.status NOT IN ('cancelled', 'refunded')
+  GROUP BY o.customer_id
+),
+q AS (SELECT customer_id, spend, NTILE(4) OVER (ORDER BY spend) AS quartile FROM spend)
+SELECT quartile, COUNT(*) AS customers, ROUND(MIN(spend), 2) AS min_spend, ROUND(MAX(spend), 2) AS max_spend
+FROM q
+GROUP BY quartile
+ORDER BY quartile
+--- result ---
++--------+---------+---------+---------+
+|quartile|customers|min_spend|max_spend|
++--------+---------+---------+---------+
+|1       |1262     |63.36    |12640.91 |
+|2       |1262     |12641.25 |17980.8  |
+|3       |1262     |17985.02 |24932.1  |
+|4       |1262     |24936.69 |348375.26|
++--------+---------+---------+---------+
+
+
+=== Q8.12: FIRST_VALUE and LAST_VALUE: first and latest channel per customer. LAST_VALUE needs an explicit full frame, otherwise it only sees up to the current row.
+--- SQL ---
+SELECT DISTINCT customer_id,
+       FIRST_VALUE(channel) OVER (PARTITION BY customer_id ORDER BY order_ts, order_id) AS first_channel,
+       LAST_VALUE(channel) OVER (PARTITION BY customer_id ORDER BY order_ts, order_id
+                                 ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS latest_channel
+FROM orders
+ORDER BY customer_id
+LIMIT 15
+--- result ---
++-----------+-------------+--------------+
+|customer_id|first_channel|latest_channel|
++-----------+-------------+--------------+
+|1          |web          |web           |
+|2          |web          |web           |
+|3          |marketplace  |web           |
+|4          |web          |web           |
+|5          |mobile_app   |web           |
+|6          |mobile_app   |mobile_app    |
+|7          |web          |web           |
+|8          |store        |mobile_app    |
+|9          |store        |web           |
+|10         |web          |mobile_app    |
+|11         |web          |web           |
+|12         |web          |web           |
+|13         |mobile_app   |web           |
+|14         |web          |mobile_app    |
+|15         |web          |marketplace   |
++-----------+-------------+--------------+
+
+
+=== Q8.13: Compare each employee with their department: difference from average and percent rank.
+--- SQL ---
+SELECT dept, emp_name, salary,
+       ROUND(salary - AVG(salary) OVER (PARTITION BY dept), 0) AS diff_from_dept_avg,
+       ROUND(PERCENT_RANK() OVER (PARTITION BY dept ORDER BY salary), 2) AS pct_rank
+FROM employees
+ORDER BY dept, salary DESC
+LIMIT 15
+--- result ---
++----+-------------+------+------------------+--------+
+|dept|emp_name     |salary|diff_from_dept_avg|pct_rank|
++----+-------------+------+------------------+--------+
+|Data|Arjun Joshi  |145000|47444.0           |0.98    |
+|Data|Diya Mehta   |145000|47444.0           |0.98    |
+|Data|Kavya Joshi  |140000|42444.0           |0.86    |
+|Data|Tanvi Khan   |140000|42444.0           |0.86    |
+|Data|Rohan Khan   |140000|42444.0           |0.86    |
+|Data|Isha Kulkarni|140000|42444.0           |0.86    |
+|Data|Tanvi Menon  |140000|42444.0           |0.86    |
+|Data|Arjun Iyer   |135000|37444.0           |0.82    |
+|Data|Arjun Iyer   |135000|37444.0           |0.82    |
+|Data|Vivaan Gupta |130000|32444.0           |0.8     |
+|Data|Aisha Iyer   |125000|27444.0           |0.64    |
+|Data|Vivaan Nair  |125000|27444.0           |0.64    |
+|Data|Ananya Bose  |125000|27444.0           |0.64    |
+|Data|Aditya Khan  |125000|27444.0           |0.64    |
+|Data|Priya Iyer   |125000|27444.0           |0.64    |
++----+-------------+------+------------------+--------+
+
+
+################################################################################################
+LEVEL 9: TIME SERIES AND CALENDAR WORK (advanced dates)
+################################################################################################
+
+=== Q9.1: Generate a calendar of dates with sequence and explode.
+--- SQL ---
+SELECT explode(sequence(DATE'2026-11-01', DATE'2026-11-10', INTERVAL 1 DAY)) AS d
+--- result ---
++----------+
+|d         |
++----------+
+|2026-11-01|
+|2026-11-02|
+|2026-11-03|
+|2026-11-04|
+|2026-11-05|
+|2026-11-06|
+|2026-11-07|
+|2026-11-08|
+|2026-11-09|
+|2026-11-10|
++----------+
+
+
+=== Q9.2: (classic) Fill gaps: daily returned-order counts for Oct and Nov 2026 with zeros on empty days.
+--- SQL ---
+WITH cal AS (SELECT explode(sequence(DATE'2026-10-01', DATE'2026-11-23', INTERVAL 1 DAY)) AS d),
+     ret AS (SELECT CAST(order_ts AS DATE) AS d, COUNT(*) AS returns
+             FROM orders WHERE status = 'returned' GROUP BY CAST(order_ts AS DATE))
+SELECT cal.d, COALESCE(ret.returns, 0) AS returns
+FROM cal
+LEFT JOIN ret ON cal.d = ret.d
+ORDER BY cal.d
+--- result ---
++----------+-------+
+|d         |returns|
++----------+-------+
+|2026-10-01|3      |
+|2026-10-02|5      |
+|2026-10-03|6      |
+|2026-10-04|6      |
+|2026-10-05|3      |
+|2026-10-06|6      |
+|2026-10-07|6      |
+|2026-10-08|2      |
+|2026-10-09|5      |
+|2026-10-10|4      |
+|2026-10-11|7      |
+|2026-10-12|1      |
+|2026-10-13|6      |
+|2026-10-14|5      |
+|2026-10-15|4      |
+|2026-10-16|2      |
+|2026-10-17|1      |
+|2026-10-18|7      |
+|2026-10-19|8      |
+|2026-10-20|2      |
+|2026-10-21|0      |
+|2026-10-22|3      |
+|2026-10-23|3      |
+|2026-10-24|3      |
+|2026-10-25|4      |
+|2026-10-26|6      |
+|2026-10-27|1      |
+|2026-10-28|2      |
+|2026-10-29|7      |
+|2026-10-30|5      |
+|2026-10-31|3      |
+|2026-11-01|2      |
+|2026-11-02|2      |
+|2026-11-03|1      |
+|2026-11-04|3      |
+|2026-11-05|1      |
+|2026-11-06|3      |
+|2026-11-07|2      |
+|2026-11-08|4      |
+|2026-11-09|6      |
+|2026-11-10|2      |
+|2026-11-11|2      |
+|2026-11-12|3      |
+|2026-11-13|5      |
+|2026-11-14|3      |
+|2026-11-15|2      |
+|2026-11-16|3      |
+|2026-11-17|4      |
+|2026-11-18|3      |
+|2026-11-19|2      |
++----------+-------+
+only showing top 50 rows
+
+=== Q9.3: Month spine: orders per month for every month from 2024-01 to 2026-11.
+--- SQL ---
+WITH months AS (SELECT explode(sequence(DATE'2024-01-01', DATE'2026-11-01', INTERVAL 1 MONTH)) AS month_start),
+     m AS (SELECT CAST(date_trunc('month', order_ts) AS DATE) AS month_start, COUNT(*) AS orders
+           FROM orders GROUP BY 1)
+SELECT months.month_start, COALESCE(m.orders, 0) AS orders
+FROM months
+LEFT JOIN m ON m.month_start = months.month_start
+ORDER BY months.month_start
+--- result ---
++-----------+------+
+|month_start|orders|
++-----------+------+
+|2024-01-01 |1805  |
+|2024-02-01 |1716  |
+|2024-03-01 |1772  |
+|2024-04-01 |1794  |
+|2024-05-01 |1748  |
+|2024-06-01 |1644  |
+|2024-07-01 |1766  |
+|2024-08-01 |1720  |
+|2024-09-01 |1656  |
+|2024-10-01 |1771  |
+|2024-11-01 |1756  |
+|2024-12-01 |1761  |
+|2025-01-01 |1715  |
+|2025-02-01 |1613  |
+|2025-03-01 |1718  |
+|2025-04-01 |1795  |
+|2025-05-01 |1741  |
+|2025-06-01 |1643  |
+|2025-07-01 |1742  |
+|2025-08-01 |1678  |
+|2025-09-01 |1688  |
+|2025-10-01 |1726  |
+|2025-11-01 |1680  |
+|2025-12-01 |1770  |
+|2026-01-01 |1786  |
+|2026-02-01 |1597  |
+|2026-03-01 |1792  |
+|2026-04-01 |1749  |
+|2026-05-01 |1740  |
+|2026-06-01 |1733  |
+|2026-07-01 |1715  |
+|2026-08-01 |1736  |
+|2026-09-01 |1720  |
+|2026-10-01 |1800  |
+|2026-11-01 |1214  |
++-----------+------+
+
+
+=== Q9.4: Rolling 30-day revenue with a range join on a daily table.
+--- SQL ---
+WITH daily AS (
+  SELECT CAST(o.order_ts AS DATE) AS d, SUM(i.quantity * i.unit_price) AS revenue
+  FROM orders o JOIN order_items i ON i.order_id = o.order_id
+  WHERE o.status NOT IN ('cancelled', 'refunded')
+  GROUP BY CAST(o.order_ts AS DATE)
+)
+SELECT a.d, ROUND(SUM(b.revenue), 2) AS rolling_30d_revenue
+FROM daily a
+JOIN daily b ON b.d BETWEEN date_sub(a.d, 29) AND a.d
+GROUP BY a.d
+ORDER BY a.d DESC
+LIMIT 10
+--- result ---
++----------+-------------------+
+|d         |rolling_30d_revenue|
++----------+-------------------+
+|2026-11-22|2892933.02         |
+|2026-11-21|2871934.42         |
+|2026-11-20|2868213.61         |
+|2026-11-19|2909895.3          |
+|2026-11-18|2925585.7          |
+|2026-11-17|2920523.6          |
+|2026-11-16|2962010.7          |
+|2026-11-15|2985367.61         |
+|2026-11-14|3004280.58         |
+|2026-11-13|2966171.34         |
++----------+-------------------+
+
+
+=== Q9.5: Month-to-date revenue: the running total resets at the start of every month.
+--- SQL ---
+WITH daily AS (
+  SELECT CAST(o.order_ts AS DATE) AS d, SUM(i.quantity * i.unit_price) AS revenue
+  FROM orders o JOIN order_items i ON i.order_id = o.order_id
+  WHERE o.status NOT IN ('cancelled', 'refunded')
+  GROUP BY CAST(o.order_ts AS DATE)
+)
+SELECT d, ROUND(revenue, 2) AS revenue,
+       ROUND(SUM(revenue) OVER (PARTITION BY date_trunc('month', d) ORDER BY d
+                                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 2) AS month_to_date
+FROM daily
+ORDER BY d DESC
+LIMIT 10
+--- result ---
++----------+---------+-------------+
+|d         |revenue  |month_to_date|
++----------+---------+-------------+
+|2026-11-22|113329.34|2123442.33   |
+|2026-11-21|96535.42 |2010112.99   |
+|2026-11-20|66829.01 |1913577.57   |
+|2026-11-19|79602.13 |1846748.56   |
+|2026-11-18|89877.65 |1767146.43   |
+|2026-11-17|77606.76 |1677268.78   |
+|2026-11-16|89050.39 |1599662.02   |
+|2026-11-15|95519.33 |1510611.63   |
+|2026-11-14|96371.05 |1415092.3    |
+|2026-11-13|120485.94|1318721.25   |
++----------+---------+-------------+
+
+
+=== Q9.6: Year over year: compare each month with the same month a year earlier. LAG(..., 12) only works because every month is present. Use a month spine if gaps are possible.
+--- SQL ---
+WITH monthly AS (
+  SELECT CAST(date_trunc('month', o.order_ts) AS DATE) AS month_start,
+         SUM(i.quantity * i.unit_price) AS revenue
+  FROM orders o JOIN order_items i ON i.order_id = o.order_id
+  WHERE o.status NOT IN ('cancelled', 'refunded')
+  GROUP BY 1
+)
+SELECT month_start, ROUND(revenue, 2) AS revenue,
+       ROUND(LAG(revenue, 12) OVER (ORDER BY month_start), 2) AS same_month_last_year,
+       ROUND(100.0 * (revenue - LAG(revenue, 12) OVER (ORDER BY month_start))
+             / LAG(revenue, 12) OVER (ORDER BY month_start), 2) AS yoy_pct
+FROM monthly
+ORDER BY month_start DESC
+LIMIT 12
+--- result ---
++-----------+----------+--------------------+-------+
+|month_start|revenue   |same_month_last_year|yoy_pct|
++-----------+----------+--------------------+-------+
+|2026-11-01 |2123442.33|2913649.81          |-27.12 |
+|2026-10-01 |3127587.32|3040205.56          |2.87   |
+|2026-09-01 |2996588.78|2895885.01          |3.48   |
+|2026-08-01 |2990314.21|2940847.21          |1.68   |
+|2026-07-01 |2931239.86|3012243.48          |-2.69  |
+|2026-06-01 |3057112.27|2941350.83          |3.94   |
+|2026-05-01 |3030878.06|3005090.55          |0.86   |
+|2026-04-01 |3029920.63|3127201.84          |-3.11  |
+|2026-03-01 |3159044.7 |2892158.98          |9.23   |
+|2026-02-01 |2757551.36|2817470.18          |-2.13  |
+|2026-01-01 |3015529.82|2968515.8           |1.58   |
+|2025-12-01 |3084262.38|3076196.45          |0.26   |
++-----------+----------+--------------------+-------+
+
+
+=== Q9.7: Weekdays between shipping and delivery: build the date list for each order and filter out weekends.
+--- SQL ---
+SELECT order_id, ship_date, delivery_date,
+       datediff(delivery_date, ship_date) AS calendar_days,
+       size(filter(sequence(ship_date, delivery_date), x -> dayofweek(x) NOT IN (1, 7))) AS weekdays_in_range
+FROM orders
+WHERE delivery_date IS NOT NULL AND delivery_date >= ship_date
+LIMIT 15
+--- result ---
++--------+----------+-------------+-------------+-----------------+
+|order_id|ship_date |delivery_date|calendar_days|weekdays_in_range|
++--------+----------+-------------+-------------+-----------------+
+|15002   |2024-09-02|2024-09-06   |4            |5                |
+|15003   |2026-08-03|2026-08-04   |1            |2                |
+|15004   |2024-06-23|2024-06-29   |6            |5                |
+|15005   |2026-09-20|2026-09-25   |5            |5                |
+|15006   |2025-11-01|2025-11-03   |2            |1                |
+|15007   |2026-09-30|2026-10-05   |5            |4                |
+|15008   |2025-04-06|2025-04-10   |4            |4                |
+|15009   |2024-12-28|2025-01-03   |6            |5                |
+|15010   |2024-04-13|2024-04-16   |3            |2                |
+|15011   |2024-07-21|2024-07-24   |3            |3                |
+|15013   |2024-01-19|2024-01-21   |2            |1                |
+|15014   |2025-11-04|2025-11-09   |5            |4                |
+|15015   |2024-10-30|2024-11-04   |5            |4                |
+|15016   |2024-02-17|2024-02-19   |2            |1                |
+|15017   |2025-05-10|2025-05-11   |1            |0                |
++--------+----------+-------------+-------------+-----------------+
+
+
+=== Q9.8: (classic) Cohort table: customers grouped by first-order month, counted by months since that first month.
+--- SQL ---
+WITH first_orders AS (
+  SELECT customer_id, date_trunc('month', MIN(order_ts)) AS cohort_month
+  FROM orders WHERE status <> 'cancelled' GROUP BY customer_id
+),
+activity AS (
+  SELECT DISTINCT customer_id, date_trunc('month', order_ts) AS active_month
+  FROM orders WHERE status <> 'cancelled'
+)
+SELECT CAST(f.cohort_month AS DATE) AS cohort_month,
+       CAST(months_between(a.active_month, f.cohort_month) AS INT) AS month_index,
+       COUNT(DISTINCT a.customer_id) AS customers
+FROM first_orders f
+JOIN activity a ON a.customer_id = f.customer_id
+GROUP BY 1, 2
+ORDER BY 1, 2
+LIMIT 20
+--- result ---
++------------+-----------+---------+
+|cohort_month|month_index|customers|
++------------+-----------+---------+
+|2024-01-01  |0          |1375     |
+|2024-01-01  |1          |382      |
+|2024-01-01  |2          |438      |
+|2024-01-01  |3          |422      |
+|2024-01-01  |4          |412      |
+|2024-01-01  |5          |417      |
+|2024-01-01  |6          |412      |
+|2024-01-01  |7          |414      |
+|2024-01-01  |8          |374      |
+|2024-01-01  |9          |404      |
+|2024-01-01  |10         |411      |
+|2024-01-01  |11         |418      |
+|2024-01-01  |12         |436      |
+|2024-01-01  |13         |379      |
+|2024-01-01  |14         |409      |
+|2024-01-01  |15         |426      |
+|2024-01-01  |16         |418      |
+|2024-01-01  |17         |419      |
+|2024-01-01  |18         |409      |
+|2024-01-01  |19         |412      |
++------------+-----------+---------+
+
+
+=== Q9.9: Turn the cohort counts into retention percent relative to month 0.
+--- SQL ---
+WITH first_orders AS (
+  SELECT customer_id, date_trunc('month', MIN(order_ts)) AS cohort_month
+  FROM orders WHERE status <> 'cancelled' GROUP BY customer_id
+),
+activity AS (
+  SELECT DISTINCT customer_id, date_trunc('month', order_ts) AS active_month
+  FROM orders WHERE status <> 'cancelled'
+),
+cohort AS (
+  SELECT CAST(f.cohort_month AS DATE) AS cohort_month,
+         CAST(months_between(a.active_month, f.cohort_month) AS INT) AS month_index,
+         COUNT(DISTINCT a.customer_id) AS customers
+  FROM first_orders f JOIN activity a ON a.customer_id = f.customer_id
+  GROUP BY 1, 2
+)
+SELECT cohort_month, month_index, customers,
+       ROUND(100.0 * customers / FIRST_VALUE(customers) OVER (PARTITION BY cohort_month ORDER BY month_index), 1) AS retention_pct
+FROM cohort
+ORDER BY cohort_month, month_index
+LIMIT 20
+--- result ---
++------------+-----------+---------+-------------+
+|cohort_month|month_index|customers|retention_pct|
++------------+-----------+---------+-------------+
+|2024-01-01  |0          |1375     |100.0        |
+|2024-01-01  |1          |382      |27.8         |
+|2024-01-01  |2          |438      |31.9         |
+|2024-01-01  |3          |422      |30.7         |
+|2024-01-01  |4          |412      |30.0         |
+|2024-01-01  |5          |417      |30.3         |
+|2024-01-01  |6          |412      |30.0         |
+|2024-01-01  |7          |414      |30.1         |
+|2024-01-01  |8          |374      |27.2         |
+|2024-01-01  |9          |404      |29.4         |
+|2024-01-01  |10         |411      |29.9         |
+|2024-01-01  |11         |418      |30.4         |
+|2024-01-01  |12         |436      |31.7         |
+|2024-01-01  |13         |379      |27.6         |
+|2024-01-01  |14         |409      |29.7         |
+|2024-01-01  |15         |426      |31.0         |
+|2024-01-01  |16         |418      |30.4         |
+|2024-01-01  |17         |419      |30.5         |
+|2024-01-01  |18         |409      |29.7         |
+|2024-01-01  |19         |412      |30.0         |
++------------+-----------+---------+-------------+
+
+
+################################################################################################
+LEVEL 10: ADVANCED ANALYTICS PATTERNS
+################################################################################################
+
+=== Q10.1: (classic) Gaps and islands: users active on 2 or more consecutive days. Trick: date minus ROW_NUMBER stays constant inside a streak. Change >= 2 to >= 3 for longer streaks.
+--- SQL ---
+WITH days AS (
+  SELECT DISTINCT user_id, CAST(event_ts AS DATE) AS d
+  FROM web_events WHERE user_id IS NOT NULL
+),
+numbered AS (
+  SELECT user_id, d, date_sub(d, CAST(ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY d) AS INT)) AS grp
+  FROM days
+)
+SELECT user_id, MIN(d) AS streak_start, MAX(d) AS streak_end, COUNT(*) AS streak_days
+FROM numbered
+GROUP BY user_id, grp
+HAVING COUNT(*) >= 2
+ORDER BY streak_days DESC, user_id
+LIMIT 15
+--- result ---
++-------+------------+----------+-----------+
+|user_id|streak_start|streak_end|streak_days|
++-------+------------+----------+-----------+
+|1717   |2026-11-09  |2026-11-12|4          |
+|1843   |2026-10-13  |2026-10-16|4          |
+|179    |2026-11-02  |2026-11-04|3          |
+|181    |2026-11-16  |2026-11-18|3          |
+|372    |2026-10-02  |2026-10-04|3          |
+|374    |2026-11-12  |2026-11-14|3          |
+|501    |2026-09-12  |2026-09-14|3          |
+|512    |2026-10-13  |2026-10-15|3          |
+|592    |2026-09-08  |2026-09-10|3          |
+|964    |2026-11-07  |2026-11-09|3          |
+|997    |2026-11-10  |2026-11-12|3          |
+|1300   |2026-10-15  |2026-10-17|3          |
+|1467   |2026-10-26  |2026-10-28|3          |
+|1578   |2026-11-05  |2026-11-07|3          |
+|1816   |2026-09-20  |2026-09-22|3          |
++-------+------------+----------+-----------+
+
+
+=== Q10.2: (classic) Sessionization: a new session starts after 30 minutes of inactivity. Pattern: LAG to see the previous event, CASE to flag a break, running SUM to number the sessions.
+--- SQL ---
+WITH ordered AS (
+  SELECT user_id, event_ts,
+         LAG(event_ts) OVER (PARTITION BY user_id ORDER BY event_ts) AS prev_ts
+  FROM web_events
+  WHERE user_id IS NOT NULL
+),
+flagged AS (
+  SELECT user_id, event_ts,
+         CASE WHEN prev_ts IS NULL OR unix_timestamp(event_ts) - unix_timestamp(prev_ts) > 1800
+              THEN 1 ELSE 0 END AS new_session
+  FROM ordered
+),
+sessions AS (
+  SELECT user_id, event_ts,
+         SUM(new_session) OVER (PARTITION BY user_id ORDER BY event_ts
+                                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS session_no
+  FROM flagged
+)
+SELECT user_id, session_no,
+       MIN(event_ts) AS session_start, MAX(event_ts) AS session_end,
+       COUNT(*) AS events,
+       ROUND((unix_timestamp(MAX(event_ts)) - unix_timestamp(MIN(event_ts))) / 60.0, 1) AS minutes
+FROM sessions
+GROUP BY user_id, session_no
+ORDER BY events DESC, user_id
+LIMIT 15
+--- result ---
++-------+----------+-------------------+-------------------+------+-------+
+|user_id|session_no|session_start      |session_end        |events|minutes|
++-------+----------+-------------------+-------------------+------+-------+
+|2715   |1         |2026-09-08 12:55:34|2026-09-08 13:25:58|31    |30.4   |
+|3865   |8         |2026-11-22 12:30:58|2026-11-22 13:23:17|27    |52.3   |
+|853    |2         |2026-09-10 09:04:37|2026-09-10 09:52:54|25    |48.3   |
+|2316   |8         |2026-10-13 18:52:16|2026-10-13 19:06:44|24    |14.5   |
+|2900   |4         |2026-11-11 23:34:51|2026-11-11 23:55:07|20    |20.3   |
+|4055   |7         |2026-11-21 10:30:08|2026-11-21 10:55:58|20    |25.8   |
+|86     |1         |2026-09-07 11:17:56|2026-09-07 11:35:41|19    |17.8   |
+|1862   |4         |2026-09-18 18:49:00|2026-09-18 19:09:00|19    |20.0   |
+|2204   |4         |2026-11-04 12:56:17|2026-11-04 13:32:49|19    |36.5   |
+|3829   |6         |2026-10-13 22:14:41|2026-10-13 22:25:19|19    |10.6   |
+|393    |5         |2026-11-16 15:50:08|2026-11-16 16:03:53|18    |13.8   |
+|809    |5         |2026-09-22 12:42:06|2026-09-22 12:55:20|18    |13.2   |
+|9      |4         |2026-11-05 17:19:16|2026-11-05 17:32:22|17    |13.1   |
+|32     |4         |2026-10-31 11:08:01|2026-10-31 11:38:09|17    |30.1   |
+|147    |2         |2026-09-04 01:07:11|2026-09-04 01:21:50|17    |14.7   |
++-------+----------+-------------------+-------------------+------+-------+
+
+
+=== Q10.3: (classic) Ordered funnel: view then cart then checkout then purchase, per user, with step timestamps.
+--- SQL ---
+WITH steps AS (
+  SELECT user_id,
+         MIN(CASE WHEN event_type = 'page_view' THEN event_ts END) AS t_view,
+         MIN(CASE WHEN event_type = 'add_to_cart' THEN event_ts END) AS t_cart,
+         MIN(CASE WHEN event_type = 'checkout_start' THEN event_ts END) AS t_checkout,
+         MIN(CASE WHEN event_type = 'purchase' THEN event_ts END) AS t_purchase
+  FROM web_events
+  WHERE user_id IS NOT NULL
+  GROUP BY user_id
+)
+SELECT COUNT(t_view) AS viewed,
+       COUNT(CASE WHEN t_cart > t_view THEN 1 END) AS carted,
+       COUNT(CASE WHEN t_checkout > t_cart AND t_cart > t_view THEN 1 END) AS reached_checkout,
+       COUNT(CASE WHEN t_purchase > t_checkout AND t_checkout > t_cart AND t_cart > t_view THEN 1 END) AS purchased
+FROM steps
+--- result ---
++------+------+----------------+---------+
+|viewed|carted|reached_checkout|purchased|
++------+------+----------------+---------+
+|4932  |3886  |1869            |662      |
++------+------+----------------+---------+
+
+
+=== Q10.4: RFM scoring: recency, frequency, monetary, each split into 5 groups with NTILE (5 is best).
+--- SQL ---
+WITH base AS (
+  SELECT o.customer_id,
+         datediff(DATE'2026-11-23', CAST(MAX(o.order_ts) AS DATE)) AS recency_days,
+         COUNT(DISTINCT o.order_id) AS frequency,
+         SUM(i.quantity * i.unit_price) AS monetary
+  FROM orders o JOIN order_items i ON i.order_id = o.order_id
+  WHERE o.status <> 'cancelled'
+  GROUP BY o.customer_id
+)
+SELECT customer_id, recency_days, frequency, ROUND(monetary, 2) AS monetary,
+       NTILE(5) OVER (ORDER BY recency_days DESC) AS r_score,
+       NTILE(5) OVER (ORDER BY frequency) AS f_score,
+       NTILE(5) OVER (ORDER BY monetary) AS m_score
+FROM base
+ORDER BY monetary DESC
+LIMIT 10
+--- result ---
++-----------+------------+---------+---------+-------+-------+-------+
+|customer_id|recency_days|frequency|monetary |r_score|f_score|m_score|
++-----------+------------+---------+---------+-------+-------+-------+
+|1          |6           |187      |356392.4 |5      |5      |5      |
+|2          |11          |103      |195505.23|5      |5      |5      |
+|3          |4           |97       |182823.71|5      |5      |5      |
+|6          |23          |87       |175695.88|5      |5      |5      |
+|9          |1           |77       |165227.86|5      |5      |5      |
+|4          |1           |86       |145185.89|5      |5      |5      |
+|7          |15          |69       |139712.71|5      |5      |5      |
+|5          |5           |69       |128141.1 |5      |5      |5      |
+|13         |53          |60       |126812.57|4      |5      |5      |
+|20         |5           |63       |126733.07|5      |5      |5      |
++-----------+------------+---------+---------+-------+-------+-------+
+
+
+=== Q10.5: Pareto: how many customers produce 80 percent of revenue?
+--- SQL ---
+WITH cust AS (
+  SELECT o.customer_id, SUM(i.quantity * i.unit_price) AS revenue
+  FROM orders o JOIN order_items i ON i.order_id = o.order_id
+  WHERE o.status NOT IN ('cancelled', 'refunded')
+  GROUP BY o.customer_id
+),
+cum AS (
+  SELECT customer_id, revenue,
+         SUM(revenue) OVER (ORDER BY revenue DESC, customer_id
+                            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) / SUM(revenue) OVER () AS cum_share
+  FROM cust
+)
+SELECT COUNT(*) AS customers_for_80_pct, (SELECT COUNT(*) FROM cust) AS total_customers
+FROM cum
+WHERE cum_share <= 0.8
+--- result ---
++--------------------+---------------+
+|customers_for_80_pct|total_customers|
++--------------------+---------------+
+|3104                |5048           |
++--------------------+---------------+
+
+
+=== Q10.6: Market basket: products most often bought together in the same order.
+--- SQL ---
+SELECT a.product_id AS product_a, b.product_id AS product_b, COUNT(DISTINCT a.order_id) AS orders_together
+FROM order_items a
+JOIN order_items b ON a.order_id = b.order_id AND a.product_id < b.product_id
+GROUP BY a.product_id, b.product_id
+ORDER BY orders_together DESC, product_a, product_b
+LIMIT 10
+--- result ---
++---------+---------+---------------+
+|product_a|product_b|orders_together|
++---------+---------+---------------+
+|80       |96       |28             |
+|9        |76       |27             |
+|19       |191      |27             |
+|3        |13       |26             |
+|69       |82       |26             |
+|16       |132      |25             |
+|33       |148      |25             |
+|108      |140      |25             |
+|39       |102      |24             |
+|41       |70       |24             |
++---------+---------+---------------+
+
+
+=== Q10.7: New vs returning customers each month.
+--- SQL ---
+WITH first_order AS (
+  SELECT customer_id, date_trunc('month', MIN(order_ts)) AS first_month
+  FROM orders GROUP BY customer_id
+)
+SELECT CAST(date_trunc('month', o.order_ts) AS DATE) AS month_start,
+       COUNT(DISTINCT CASE WHEN date_trunc('month', o.order_ts) = f.first_month THEN o.customer_id END) AS new_customers,
+       COUNT(DISTINCT CASE WHEN date_trunc('month', o.order_ts) > f.first_month THEN o.customer_id END) AS returning_customers
+FROM orders o
+JOIN first_order f ON f.customer_id = o.customer_id
+GROUP BY 1
+ORDER BY 1 DESC
+LIMIT 12
+--- result ---
++-----------+-------------+-------------------+
+|month_start|new_customers|returning_customers|
++-----------+-------------+-------------------+
+|2026-11-01 |0            |1056               |
+|2026-10-01 |0            |1456               |
+|2026-09-01 |2            |1409               |
+|2026-08-01 |0            |1432               |
+|2026-07-01 |1            |1401               |
+|2026-06-01 |0            |1421               |
+|2026-05-01 |0            |1400               |
+|2026-04-01 |0            |1425               |
+|2026-03-01 |1            |1461               |
+|2026-02-01 |3            |1346               |
+|2026-01-01 |4            |1452               |
+|2025-12-01 |3            |1423               |
++-----------+-------------+-------------------+
+
+
+=== Q10.8: Repeat purchase: what percent of buyers place a second order within 30 days of their first?
+--- SQL ---
+WITH ranked AS (
+  SELECT customer_id, order_ts, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_ts) AS rn
+  FROM orders WHERE status <> 'cancelled'
+),
+pairs AS (
+  SELECT customer_id,
+         MAX(CASE WHEN rn = 1 THEN order_ts END) AS first_ts,
+         MAX(CASE WHEN rn = 2 THEN order_ts END) AS second_ts
+  FROM ranked GROUP BY customer_id
+)
+SELECT COUNT(*) AS buyers,
+       COUNT_IF(second_ts IS NOT NULL AND second_ts <= first_ts + INTERVAL 30 DAYS) AS repeat_within_30d,
+       ROUND(100.0 * COUNT_IF(second_ts IS NOT NULL AND second_ts <= first_ts + INTERVAL 30 DAYS) / COUNT(*), 2) AS repeat_pct
+FROM pairs
+--- result ---
++------+-----------------+----------+
+|buyers|repeat_within_30d|repeat_pct|
++------+-----------------+----------+
+|5048  |1329             |26.33     |
++------+-----------------+----------+
+
+
+=== Q10.9: Churn: buyers whose last order was more than 90 days before 2026-11-23.
+--- SQL ---
+WITH last_orders AS (
+  SELECT customer_id, MAX(order_ts) AS last_order_ts
+  FROM orders WHERE status <> 'cancelled' GROUP BY customer_id
+)
+SELECT COUNT(*) AS total_buyers,
+       COUNT_IF(last_order_ts < date_sub(DATE'2026-11-23', 90)) AS churned_90d
+FROM last_orders
+--- result ---
++------------+-----------+
+|total_buyers|churned_90d|
++------------+-----------+
+|5048        |2133       |
++------------+-----------+
+
+
+=== Q10.10: Median and percentiles of order value. percentile_approx is fast, percentile is exact.
+--- SQL ---
+WITH t AS (SELECT order_id, SUM(quantity * unit_price) AS order_total FROM order_items GROUP BY order_id)
+SELECT ROUND(AVG(order_total), 2) AS mean_value,
+       percentile_approx(order_total, array(0.5, 0.9, 0.99)) AS p50_p90_p99,
+       ROUND(percentile(order_total, 0.5), 2) AS exact_median
+FROM t
+--- result ---
++----------+-------------------------------------+------------+
+|mean_value|p50_p90_p99                          |exact_median|
++----------+-------------------------------------+------------+
+|1946.73   |[1785.8799999999999, 3684.08, 5234.5]|1786.23     |
++----------+-------------------------------------+------------+
+
+
+=== Q10.11: Outliers: orders more than 2.5 standard deviations above their channel's average.
+--- SQL ---
+WITH t AS (
+  SELECT o.order_id, o.channel, SUM(i.quantity * i.unit_price) AS order_total
+  FROM orders o JOIN order_items i ON i.order_id = o.order_id
+  GROUP BY o.order_id, o.channel
+),
+z AS (
+  SELECT order_id, channel, order_total,
+         (order_total - AVG(order_total) OVER (PARTITION BY channel))
+           / STDDEV_SAMP(order_total) OVER (PARTITION BY channel) AS z_score
+  FROM t
+)
+SELECT order_id, channel, ROUND(order_total, 2) AS order_total, ROUND(z_score, 2) AS z_score
+FROM z
+WHERE z_score > 2.5
+ORDER BY z_score DESC
+LIMIT 10
+--- result ---
++--------+----------+-----------+-------+
+|order_id|channel   |order_total|z_score|
++--------+----------+-----------+-------+
+|20608   |web       |7767.28    |4.7    |
+|50565   |store     |7783.14    |4.65   |
+|40676   |web       |7716.73    |4.65   |
+|23304   |web       |7697.72    |4.64   |
+|23620   |mobile_app|7725.34    |4.61   |
+|2126    |mobile_app|7720.29    |4.61   |
+|36070   |mobile_app|7691.93    |4.59   |
+|14699   |store     |7423.99    |4.37   |
+|57263   |mobile_app|7357.81    |4.32   |
+|17252   |web       |7299.95    |4.32   |
++--------+----------+-----------+-------+
+
+
+################################################################################################
+LEVEL 11: DATA ENGINEERING PATTERNS
+################################################################################################
+
+=== Q11.1: (classic) Latest state per key from a change feed (CDC). Ignore customers whose latest change is a delete.
+--- SQL ---
+WITH ranked AS (
+  SELECT u.*, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY updated_at DESC, update_id DESC) AS rn
+  FROM customer_updates u
+)
+SELECT customer_id, new_city, new_segment, updated_at
+FROM ranked
+WHERE rn = 1 AND op <> 'DELETE'
+ORDER BY customer_id
+LIMIT 10
+--- result ---
++-----------+---------+-----------+-------------------+
+|customer_id|new_city |new_segment|updated_at         |
++-----------+---------+-----------+-------------------+
+|1          |Pune     |Gold       |2026-11-15 04:04:55|
+|2          |Kochi    |Bronze     |2026-08-12 18:41:23|
+|3          |Hyderabad|Silver     |2026-04-30 22:27:35|
+|4          |Ahmedabad|Gold       |2026-09-16 13:45:29|
+|5          |Mumbai   |Silver     |2026-11-08 02:47:43|
+|6          |Chennai  |Bronze     |2026-10-24 14:08:15|
+|7          |Delhi    |Gold       |2026-07-23 13:27:23|
+|8          |Jaipur   |Gold       |2026-10-02 14:45:09|
+|9          |Delhi    |Bronze     |2026-10-17 00:05:25|
+|10         |Chennai  |Bronze     |2026-11-20 08:58:37|
++-----------+---------+-----------+-------------------+
+
+
+=== Q11.2: (classic) SCD Type 2: turn the change feed into validity ranges with valid_from, valid_to and is_current.
+--- SQL ---
+WITH changes AS (
+  SELECT customer_id, new_city AS city, new_segment AS segment, updated_at
+  FROM customer_updates WHERE op = 'UPDATE'
+)
+SELECT customer_id, city, segment,
+       updated_at AS valid_from,
+       COALESCE(LEAD(updated_at) OVER (PARTITION BY customer_id ORDER BY updated_at),
+                TIMESTAMP'9999-12-31 00:00:00') AS valid_to,
+       LEAD(updated_at) OVER (PARTITION BY customer_id ORDER BY updated_at) IS NULL AS is_current
+FROM changes
+ORDER BY customer_id, valid_from
+LIMIT 15
+--- result ---
++-----------+---------+--------+-------------------+-------------------+----------+
+|customer_id|city     |segment |valid_from         |valid_to           |is_current|
++-----------+---------+--------+-------------------+-------------------+----------+
+|1          |Kochi    |Gold    |2025-04-19 08:08:32|2026-03-08 21:06:47|false     |
+|1          |Kochi    |Bronze  |2026-03-08 21:06:47|2026-04-27 23:31:38|false     |
+|1          |Chennai  |Gold    |2026-04-27 23:31:38|2026-08-08 03:39:08|false     |
+|1          |Delhi    |Bronze  |2026-08-08 03:39:08|2026-11-15 04:04:55|false     |
+|1          |Pune     |Gold    |2026-11-15 04:04:55|9999-12-31 00:00:00|true      |
+|2          |Pune     |Bronze  |2025-03-06 02:29:31|2025-05-05 04:23:37|false     |
+|2          |Kolkata  |Silver  |2025-05-05 04:23:37|2025-07-01 03:31:45|false     |
+|2          |Hyderabad|Silver  |2025-07-01 03:31:45|2025-08-15 21:54:36|false     |
+|2          |Kolkata  |Bronze  |2025-08-15 21:54:36|2026-05-06 12:47:54|false     |
+|2          |Delhi    |Platinum|2026-05-06 12:47:54|2026-08-12 18:41:23|false     |
+|2          |Kochi    |Bronze  |2026-08-12 18:41:23|9999-12-31 00:00:00|true      |
+|3          |Hyderabad|Bronze  |2026-04-18 20:31:03|2026-04-30 22:27:35|false     |
+|3          |Hyderabad|Silver  |2026-04-30 22:27:35|9999-12-31 00:00:00|true      |
+|4          |Pune     |Bronze  |2025-01-11 16:19:34|2025-01-16 19:29:54|false     |
+|4          |Kolkata  |Gold    |2025-01-16 19:29:54|2025-11-07 22:32:29|false     |
++-----------+---------+--------+-------------------+-------------------+----------+
+
+
+=== Q11.3: Point-in-time join: which segment was each customer in when they placed the order? Orders before a customer's first change get NULL, which is why real SCD2 tables also keep an initial row.
+--- SQL ---
+WITH scd AS (
+  SELECT customer_id, new_segment AS segment, updated_at AS valid_from,
+         COALESCE(LEAD(updated_at) OVER (PARTITION BY customer_id ORDER BY updated_at),
+                  TIMESTAMP'9999-12-31 00:00:00') AS valid_to
+  FROM customer_updates WHERE op = 'UPDATE'
+)
+SELECT s.segment AS segment_at_order_time, COUNT(*) AS orders
+FROM orders o
+LEFT JOIN scd s
+  ON s.customer_id = o.customer_id AND o.order_ts >= s.valid_from AND o.order_ts < s.valid_to
+WHERE o.customer_id <= 600
+GROUP BY s.segment
+ORDER BY orders DESC
+--- result ---
++---------------------+------+
+|segment_at_order_time|orders|
++---------------------+------+
+|NULL                 |7066  |
+|Bronze               |3382  |
+|Silver               |2297  |
+|Gold                 |1439  |
+|Platinum             |535   |
++---------------------+------+
+
+
+=== Q11.4: Data quality suite: one query that lists failed-row counts for several checks.
+--- SQL ---
+SELECT 'orders_duplicate_ids' AS check_name, COUNT(*) AS failed_rows
+FROM (SELECT order_id FROM orders GROUP BY order_id HAVING COUNT(*) > 1) d
+UNION ALL
+SELECT 'orders_orphan_customer', COUNT(*)
+FROM orders o LEFT ANTI JOIN customers c ON o.customer_id = c.customer_id
+UNION ALL
+SELECT 'orders_shipped_before_ordered', COUNT(*)
+FROM orders WHERE ship_date < CAST(order_ts AS DATE)
+UNION ALL
+SELECT 'orders_delivered_without_date', COUNT(*)
+FROM orders WHERE status = 'delivered' AND delivery_date IS NULL
+UNION ALL
+SELECT 'orders_discount_out_of_range', COUNT(*)
+FROM orders WHERE discount_pct < 0 OR discount_pct > 100
+UNION ALL
+SELECT 'customers_missing_email', COUNT(*)
+FROM customers WHERE email IS NULL
+UNION ALL
+SELECT 'web_events_duplicate_event_id', COUNT(*)
+FROM (SELECT event_id FROM web_events GROUP BY event_id HAVING COUNT(*) > 1) d2
+--- result ---
++-----------------------------+-----------+
+|check_name                   |failed_rows|
++-----------------------------+-----------+
+|orders_duplicate_ids         |0          |
+|orders_orphan_customer       |318        |
+|orders_shipped_before_ordered|0          |
+|orders_delivered_without_date|0          |
+|orders_discount_out_of_range |0          |
+|customers_missing_email      |231        |
+|web_events_duplicate_event_id|2023       |
++-----------------------------+-----------+
+
+
+=== Q11.5: Reconciliation: a row count, distinct key count and checksum, then a row-level diff with EXCEPT.
+--- SQL ---
+SELECT COUNT(*) AS n_rows, COUNT(DISTINCT order_id) AS distinct_ids,
+       SUM(CAST(hash(order_id, customer_id, status) AS BIGINT)) AS fingerprint
+FROM orders
+--- result ---
++------+------------+------------+
+|n_rows|distinct_ids|fingerprint |
++------+------------+------------+
+|60000 |60000       |-20675005348|
++------+------------+------------+
+
+--- SQL ---
+SELECT status, COUNT(*) AS rows_missing_from_copy
+FROM (SELECT * FROM orders
+      EXCEPT
+      SELECT * FROM orders WHERE status <> 'pending') t
+GROUP BY status
+--- result ---
++-------+----------------------+
+|status |rows_missing_from_copy|
++-------+----------------------+
+|pending|2991                  |
++-------+----------------------+
+
+
+=== Q11.6: Subtotals and grand total in one query with ROLLUP. grouping() is 1 on the subtotal rows.
+--- SQL ---
+SELECT p.category, o.channel,
+       ROUND(SUM(i.quantity * i.unit_price), 2) AS revenue,
+       grouping(p.category) AS is_all_categories,
+       grouping(o.channel) AS is_all_channels
+FROM order_items i
+JOIN orders o ON o.order_id = i.order_id
+JOIN products p ON p.product_id = i.product_id
+GROUP BY ROLLUP (p.category, o.channel)
+ORDER BY p.category, o.channel
+--- result ---
++--------------+-----------+--------------+-----------------+---------------+
+|category      |channel    |revenue       |is_all_categories|is_all_channels|
++--------------+-----------+--------------+-----------------+---------------+
+|NULL          |NULL       |1.1680350449E8|1                |1              |
+|Beauty        |NULL       |1.828375582E7 |0                |1              |
+|Beauty        |marketplace|1455858.6     |0                |0              |
+|Beauty        |mobile_app |6462516.94    |0                |0              |
+|Beauty        |store      |2132570.42    |0                |0              |
+|Beauty        |web        |8232809.86    |0                |0              |
+|Books         |NULL       |1.616162876E7 |0                |1              |
+|Books         |marketplace|1276221.11    |0                |0              |
+|Books         |mobile_app |5584778.7     |0                |0              |
+|Books         |store      |2032108.61    |0                |0              |
+|Books         |web        |7268520.34    |0                |0              |
+|Electronics   |NULL       |1.63928682E7  |0                |1              |
+|Electronics   |marketplace|1320332.5     |0                |0              |
+|Electronics   |mobile_app |5731000.35    |0                |0              |
+|Electronics   |store      |1935143.38    |0                |0              |
+|Electronics   |web        |7406391.97    |0                |0              |
+|Fashion       |NULL       |1.552344122E7 |0                |1              |
+|Fashion       |marketplace|1241640.26    |0                |0              |
+|Fashion       |mobile_app |5421989.68    |0                |0              |
+|Fashion       |store      |1929387.19    |0                |0              |
+|Fashion       |web        |6930424.09    |0                |0              |
+|Grocery       |NULL       |9364838.63    |0                |1              |
+|Grocery       |marketplace|732835.22     |0                |0              |
+|Grocery       |mobile_app |3225222.95    |0                |0              |
+|Grocery       |store      |1111939.71    |0                |0              |
+|Grocery       |web        |4294840.75    |0                |0              |
+|Home & Kitchen|NULL       |1.532898549E7 |0                |1              |
+|Home & Kitchen|marketplace|1244301.54    |0                |0              |
+|Home & Kitchen|mobile_app |5360147.27    |0                |0              |
+|Home & Kitchen|store      |1899715.55    |0                |0              |
+|Home & Kitchen|web        |6824821.13    |0                |0              |
+|Sports        |NULL       |1.174981099E7 |0                |1              |
+|Sports        |marketplace|981677.07     |0                |0              |
+|Sports        |mobile_app |4059949.71    |0                |0              |
+|Sports        |store      |1366185.88    |0                |0              |
+|Sports        |web        |5341998.33    |0                |0              |
+|Toys          |NULL       |1.399817538E7 |0                |1              |
+|Toys          |marketplace|1134274.51    |0                |0              |
+|Toys          |mobile_app |4866434.81    |0                |0              |
+|Toys          |store      |1690832.54    |0                |0              |
+|Toys          |web        |6306633.52    |0                |0              |
++--------------+-----------+--------------+-----------------+---------------+
+
+
+=== Q11.7: Keys: a stable hash key from business columns, plus a random UUID.
+--- SQL ---
+SELECT order_id, customer_id,
+       md5(concat_ws('|', CAST(order_id AS STRING), CAST(customer_id AS STRING))) AS row_hash_key,
+       uuid() AS random_id
+FROM orders
+LIMIT 5
+--- result ---
++--------+-----------+--------------------------------+------------------------------------+
+|order_id|customer_id|row_hash_key                    |random_id                           |
++--------+-----------+--------------------------------+------------------------------------+
+|15001   |3678       |ce78190b6e3d4d47ab8d40b52c8dfac1|868dcc75-45c9-463e-83b9-8ae37df64a84|
+|15002   |1105       |fc96c485b1c17ad7faa6c920787dcf11|d5a9dc85-97f1-4424-8ecc-1fe99b7976c0|
+|15003   |4040       |3820ff95cd02d4ea3fa3950972d8bb83|240713ef-4c04-48bd-8018-ad4d2671ff2e|
+|15004   |4651       |867ff4524c0a37d56c51e6fb093de7f9|2383b39c-7d83-4f92-a367-047954c62f9d|
+|15005   |3392       |0091475b1d245327cd1501b534322611|0dbb228f-0815-4056-9e96-be262df8265c|
++--------+-----------+--------------------------------+------------------------------------+
+
+
+=== Q11.8: Sampling a table for quick experiments.
+--- SQL ---
+SELECT COUNT(*) AS sampled_rows FROM orders TABLESAMPLE (1 PERCENT)
+--- result ---
++------------+
+|sampled_rows|
++------------+
+|602         |
++------------+
+
+
+=== Q11.9: Spot skew: do a few keys dominate? Compare the busiest customers with the average.
+--- SQL ---
+SELECT customer_id, COUNT(*) AS orders,
+       ROUND(COUNT(*) / (SELECT COUNT(*) / COUNT(DISTINCT customer_id) FROM orders), 1) AS times_average
+FROM orders
+GROUP BY customer_id
+ORDER BY orders DESC
+LIMIT 10
+--- result ---
++-----------+------+-------------+
+|customer_id|orders|times_average|
++-----------+------+-------------+
+|1          |202   |17.0         |
+|2          |115   |9.7          |
+|3          |107   |9.0          |
+|6          |97    |8.2          |
+|4          |96    |8.1          |
+|9          |81    |6.8          |
+|7          |77    |6.5          |
+|5          |73    |6.1          |
+|10         |70    |5.9          |
+|20         |67    |5.6          |
++-----------+------+-------------+
+
+
+=== Q11.10: Read the plan. A broadcast hint ships the small table to every executor and avoids a big shuffle.
+--- SQL ---
+EXPLAIN FORMATTED
+SELECT /*+ BROADCAST(p) */ p.category, SUM(i.quantity * i.unit_price) AS revenue
+FROM order_items i
+JOIN products p ON p.product_id = i.product_id
+GROUP BY p.category
+--- result ---
++---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|plan                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
++---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|== Physical Plan ==\nAdaptiveSparkPlan (11)\n+- HashAggregate (10)\n   +- Exchange (9)\n      +- HashAggregate (8)\n         +- Project (7)\n            +- BroadcastHashJoin Inner BuildRight (6)\n               :- Filter (2)\n               :  +- Scan parquet  (1)\n               +- BroadcastExchange (5)\n                  +- Filter (4)\n                     +- Scan parquet  (3)\n\n\n(1) Scan parquet \nOutput [3]: [product_id#76L, quantity#77, unit_price#78]\nBatched: true\nLocation: InMemoryFileIndex [file:/home/aries/sparky/sql_practice_data/order_items]\nPushedFilters: [IsNotNull(product_id)]\nReadSchema: struct<product_id:bigint,quantity:int,unit_price:double>\n\n(2) Filter\nInput [3]: [product_id#76L, quantity#77, unit_price#78]\nCondition : isnotnull(product_id#76L)\n\n(3) Scan parquet \nOutput [2]: [product_id#22L, category#24]\nBatched: true\nLocation: InMemoryFileIndex [file:/home/aries/sparky/sql_practice_data/products]\nPushedFilters: [IsNotNull(product_id)]\nReadSchema: struct<product_id:bigint,category:string>\n\n(4) Filter\nInput [2]: [product_id#22L, category#24]\nCondition : isnotnull(product_id#22L)\n\n(5) BroadcastExchange\nInput [2]: [product_id#22L, category#24]\nArguments: HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=17826]\n\n(6) BroadcastHashJoin\nLeft keys [1]: [product_id#76L]\nRight keys [1]: [product_id#22L]\nJoin type: Inner\nJoin condition: None\n\n(7) Project\nOutput [3]: [quantity#77, unit_price#78, category#24]\nInput [5]: [product_id#76L, quantity#77, unit_price#78, product_id#22L, category#24]\n\n(8) HashAggregate\nInput [3]: [quantity#77, unit_price#78, category#24]\nKeys [1]: [category#24]\nFunctions [1]: [partial_sum((cast(quantity#77 as double) * unit_price#78))]\nAggregate Attributes [1]: [sum#4202]\nResults [2]: [category#24, sum#4203]\n\n(9) Exchange\nInput [2]: [category#24, sum#4203]\nArguments: hashpartitioning(category#24, 8), ENSURE_REQUIREMENTS, [plan_id=17831]\n\n(10) HashAggregate\nInput [2]: [category#24, sum#4203]\nKeys [1]: [category#24]\nFunctions [1]: [sum((cast(quantity#77 as double) * unit_price#78))]\nAggregate Attributes [1]: [sum((cast(quantity#77 as double) * unit_price#78))#4201]\nResults [2]: [category#24, sum((cast(quantity#77 as double) * unit_price#78))#4201 AS revenue#4196]\n\n(11) AdaptiveSparkPlan\nOutput [2]: [category#24, revenue#4196]\nArguments: isFinalPlan=false\n\n|
++---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+
+=== Q11.11: Partitioned table: write by month, then check the plan to see partition pruning (PartitionFilters).
+--- SQL ---
+DROP TABLE IF EXISTS fact_orders
+--- result ---
+--- SQL ---
+CREATE TABLE fact_orders USING parquet PARTITIONED BY (order_month) AS
+SELECT order_id, customer_id, order_ts, status, channel, date_format(order_ts, 'yyyy-MM') AS order_month
+FROM orders
+--- result ---
+--- SQL ---
+EXPLAIN FORMATTED SELECT COUNT(*) FROM fact_orders WHERE order_month = '2026-11'
+--- result ---
++-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|plan                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
++-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|== Physical Plan ==\nAdaptiveSparkPlan (6)\n+- HashAggregate (5)\n   +- Exchange (4)\n      +- HashAggregate (3)\n         +- Project (2)\n            +- Scan parquet spark_catalog.default.fact_orders (1)\n\n\n(1) Scan parquet spark_catalog.default.fact_orders\nOutput [1]: [order_month#4226]\nBatched: true\nLocation: InMemoryFileIndex [file:/tmp/spark_sql_practice_25l1o8jj/fact_orders/order_month=2026-11]\nPartitionFilters: [isnotnull(order_month#4226), (order_month#4226 = 2026-11)]\nReadSchema: struct<>\n\n(2) Project\nOutput: []\nInput [1]: [order_month#4226]\n\n(3) HashAggregate\nInput: []\nKeys: []\nFunctions [1]: [partial_count(1)]\nAggregate Attributes [1]: [count#4229L]\nResults [1]: [count#4230L]\n\n(4) Exchange\nInput [1]: [count#4230L]\nArguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=17891]\n\n(5) HashAggregate\nInput [1]: [count#4230L]\nKeys: []\nFunctions [1]: [count(1)]\nAggregate Attributes [1]: [count(1)#4220L]\nResults [1]: [count(1)#4220L AS count(1)#4227L]\n\n(6) AdaptiveSparkPlan\nOutput [1]: [count(1)#4227L]\nArguments: isFinalPlan=false\n\n|
++-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+--- SQL ---
+SELECT COUNT(*) AS nov_2026_orders FROM fact_orders WHERE order_month = '2026-11'
+--- result ---
++---------------+
+|nov_2026_orders|
++---------------+
+|1214           |
++---------------+
+
+
+=== Q11.12: Idempotent partition reload: with dynamic mode only the months present in the query are replaced.
+--- SQL ---
+SET spark.sql.sources.partitionOverwriteMode=dynamic
+--- result ---
++----------------------------------------+-------+
+|key                                     |value  |
++----------------------------------------+-------+
+|spark.sql.sources.partitionOverwriteMode|dynamic|
++----------------------------------------+-------+
+
+--- SQL ---
+INSERT OVERWRITE TABLE fact_orders PARTITION (order_month)
+SELECT order_id, customer_id, order_ts, status, channel, date_format(order_ts, 'yyyy-MM') AS order_month
+FROM orders
+WHERE order_ts >= '2026-11-01'
+--- result ---
+--- SQL ---
+SELECT order_month, COUNT(*) AS orders FROM fact_orders GROUP BY order_month ORDER BY order_month DESC LIMIT 3
+--- result ---
++-----------+------+
+|order_month|orders|
++-----------+------+
+|2026-11    |1214  |
+|2026-10    |1800  |
+|2026-09    |1720  |
++-----------+------+
+
+
+=== Q11.13: Approximate distinct counts are much cheaper on huge data. Compare with the exact count.
+--- SQL ---
+SELECT COUNT(DISTINCT user_id) AS exact_users, approx_count_distinct(user_id) AS approx_users
+FROM web_events
+--- result ---
++-----------+------------+
+|exact_users|approx_users|
++-----------+------------+
+|4938       |4643        |
++-----------+------------+
+
