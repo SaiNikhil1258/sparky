@@ -1,0 +1,1580 @@
+# Lines: # topic | Q: basic question | H: scenario question | + right | - wrong ~ why it is wrong | ! explanation (one or more)
+
+# SQL
+
+Q: Which clause filters groups after aggregation?
++ HAVING
+- WHERE
+- QUALIFY
+- ORDER BY
+! WHERE runs before grouping, HAVING after it.
+! Logical order is FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY. Filtering rows early in WHERE is cheaper than filtering groups later.
+
+Q: What does RANK give salaries 90, 90, 80 in descending order?
++ 1, 1, 3
+- 1, 1, 2
+- 1, 2, 3
+- 2, 2, 3
+! RANK leaves a gap after ties; DENSE_RANK does not.
+! For the same data DENSE_RANK gives 1, 1, 2 and ROW_NUMBER gives 1, 2, 3. For 'the second highest salary', DENSE_RANK is usually what you want.
+
+Q: A LEFT JOIN is followed by WHERE right_table.col = 'x'. What happens?
++ It behaves like an inner join
+- It keeps every left row
+- It raises a syntax error
+- It duplicates left rows
+! NULL rows from the outer join fail the filter. Put the condition in ON.
+! To keep unmatched left rows, write LEFT JOIN r ON r.id = l.id AND r.col = 'x'.
+
+Q: NOT IN against a subquery that returns a NULL gives what?
++ No rows
+- All rows
+- Only NULL rows
+- An error
+! Comparison with NULL is unknown, so no row passes.
+! NOT EXISTS or a left anti join is safe with NULLs and is the usual interview answer.
+
+Q: Which keeps exactly one latest row per key?
++ ROW_NUMBER over the key, newest first, keep 1
+- RANK over the key, newest first, keep 1
+- DISTINCT on all columns of the table
+- GROUP BY key with MAX on every column
+! ROW_NUMBER breaks ties; separate MAX values can mix rows.
+! Add a unique tie-breaker to the ORDER BY so reruns pick the same row.
+
+Q: How does UNION differ from UNION ALL?
++ UNION removes duplicate rows
+- UNION keeps duplicate rows
+- UNION matches columns by name
+- UNION is always faster
+! Removing duplicates needs extra work, so use UNION ALL when safe.
+! In the DataFrame API, union keeps duplicates like SQL UNION ALL; add distinct() to remove them.
+
+Q: With ORDER BY and no frame, what is the default window frame?
++ RANGE from unbounded preceding to current row
+- ROWS from unbounded preceding to current row
+- The whole partition
+- The current row only
+! Rows tied on the ordering value are included together.
+! For a row-by-row running total write ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW.
+
+Q: Which predicate best lets an engine skip data on a timestamp column?
++ ts >= '2026-01-01' AND ts < '2027-01-01'
+- year(ts) = 2026
+- CAST(ts AS date) BETWEEN '2026-01' AND '2026-12'
+- cast(ts AS string) LIKE '2026%'
+! A bare column can be compared with file statistics.
+! Wrapping a column in a function often stops partition pruning and file skipping. Use a half-open range for timestamps.
+
+Q: What should you do before a MERGE when the source may repeat a key?
++ Deduplicate the source on the key
+- Add an ORDER BY clause to the source query
+- Run the MERGE twice
+- Turn off transactions
+! Several source rows matching one target row is an error or ambiguous.
+! Use ROW_NUMBER by key, ordered by a sequence or update time, and keep row 1.
+
+Q: What does COUNT(column) count?
++ Rows where the column is not NULL
+- All rows
+- Distinct values
+- Rows where the column is NULL
+! COUNT(*) counts all rows.
+! COUNT(DISTINCT col) also ignores NULL. COUNT_IF or SUM(CASE ...) counts rows that meet a condition.
+
+H: A join of orders to order_items, then SUM(orders.shipping_fee), is too high. Why?
++ The fee repeats once per item row
+- SUM silently skips the NULL shipping fees ~ Ignoring NULLs can only leave values out.
+- The join type is inner ~ An inner join removes unmatched orders, which lowers the total.
+- SUM needs a GROUP BY ~ SUM works over the whole result without one.
+! Fees are per order, so joining to many items multiplies them. Aggregate items first, then join.
+
+H: You need each customer's longest run of consecutive order days. What is the key step?
++ Subtract a row number from each distinct date
+- Self join the order table on equal order dates ~ Equal dates find duplicates, not runs.
+- Use RANK on the customer ~ Ranking customers says nothing about gaps between days.
+- Group by month of order ~ A run can cross months and skip days within one.
+! Consecutive dates give the same difference, which forms a group. Deduplicate dates first.
+
+H: EXPLAIN shows a slow filter WHERE CAST(order_id AS STRING) = '42' on a huge table. Best fix?
++ Compare order_id with the number 42
+- Add DISTINCT to the query ~ DISTINCT adds work and changes nothing about the scan.
+- Add ORDER BY order_id before the filter ~ Sorting happens after filtering and costs extra.
+- Cast the literal and column ~ Casting the column still hides it from pruning.
+! A bare column can use statistics, partitioning or indexes.
+
+# Data modelling and warehousing
+
+Q: What is the grain of a fact table?
++ What one row represents
+- The number of dimensions
+- The partition column
+- The size of the files
+! Declare the grain before choosing facts and dimensions.
+! Example: one row per order line. Mixing grains in one table leads to double counting.
+
+Q: How does SCD Type 2 record a change?
++ Adds a new row with validity dates
+- Overwrites the old value
+- Adds a previous-value column
+- Deletes the old row
+! History is kept as separate versions.
+! Join facts on the key and the validity range, or store the version's surrogate key in the fact at load time.
+
+Q: Which describes a star schema?
++ A fact table joined to denormalised dimensions
+- Fully normalised tables in third normal form
+- Dimensions split into many sub-tables
+- One table with no keys
+! Splitting dimensions further gives a snowflake schema.
+! Star schemas need fewer joins and are easier for analysts; snowflaking saves little space on columnar storage.
+
+Q: Why use surrogate keys in dimensions?
++ They stay stable and allow several versions per entity
+- They guarantee that source systems never change their keys
+- They remove the need for joins
+- They encrypt sensitive values
+! SCD Type 2 needs a distinct key per version.
+! Natural keys can be reused or changed by source systems, and repeat across SCD versions.
+
+Q: Which measure is semi-additive?
++ Account balance
+- Sales amount
+- Units sold
+- Discount amount
+! Balances add across accounts but not across time.
+! Averages and ratios are non-additive: store the numerator and denominator and divide after summing.
+
+Q: What is a factless fact table used for?
++ Recording that an event or relationship occurred
+- Storing the full history of each dimension attribute
+- Caching aggregates
+- Holding rejected rows
+! Attendance is a typical example: keys with no measures.
+! Count the rows to measure the events, for example students present per class.
+
+Q: What is a conformed dimension?
++ One shared with the same meaning by several facts
+- One with no NULL values
+- One rebuilt every hour
+- One that is copied physically inside every fact table
+! It lets different business processes be compared.
+! A shared date or customer dimension lets you compare sales and returns side by side (drill across).
+
+Q: Which workload suits OLAP rather than OLTP?
++ Scanning millions of rows to aggregate sales
+- Updating a single customer's address by primary key
+- Inserting a single order
+- Looking up a session by ID
+! OLAP favours large analytical reads.
+! OLTP is normalised and tuned for small transactions; OLAP is columnar and tuned for scans.
+
+Q: In a medallion architecture, what belongs in bronze?
++ Raw data close to how it arrived
+- Aggregated metrics ready for business dashboards
+- Only validated dimensions
+- Dashboard extracts
+! Keeping raw data allows reprocessing.
+! Silver cleans and conforms the data; gold shapes it for business use.
+
+Q: How does Data Vault separate a model?
++ Hubs, links and satellites
+- Facts, dimensions and bridges
+- Bronze, silver and gold
+- Masters, detail and lookups
+! Hubs hold business keys, links relationships, satellites history.
+! Data Vault suits auditability and many changing sources, but usually needs a star layer on top for querying.
+
+H: Yesterday's sales must show under the region a store belonged to then. What do you use?
++ SCD Type 2 on the store dimension
+- SCD Type 1 on the dimension ~ Type 1 overwrites, so history moves to the new region.
+- A region column overwritten every night ~ Updating in place loses the earlier value.
+- A junk dimension for region ~ Junk dimensions group unrelated flags, not history.
+! Each version keeps its region and dates, so old facts stay with the old region.
+
+H: A fact row arrives before its customer exists in the dimension. Best approach?
++ Insert a placeholder member and complete it later
+- Drop the fact row silently ~ Totals would be wrong with no trace.
+- Keep a NULL customer key on that fact row permanently ~ Inner joins would lose the row.
+- Block all loads until fixed ~ One late record should not stop the whole pipeline.
+! The fact keeps a valid key and no revenue disappears.
+
+H: Order header amounts and order line amounts are both needed. How should you model them?
++ Separate facts, or allocate header values to lines
+- One table mixing both grains ~ Summing mixed grains double counts.
+- Repeat the full header amount on every one of the order lines ~ Repeated values are added once per line.
+- Put amounts in a dimension ~ Numeric measures belong in facts.
+! Each table keeps one grain, so sums stay correct.
+
+# Spark architecture and tuning
+
+Q: What does an action do in Spark?
++ Triggers execution of the plan
+- Only adds a step to the plan
+- Caches the data permanently
+- Creates a new executor
+! Transformations are lazy.
+! This laziness lets Catalyst push filters down and prune columns across the whole plan.
+
+Q: What creates a stage boundary?
++ A shuffle
+- A filter
+- A column rename
+- A select
+! Wide dependencies need data redistribution.
+! In the Spark UI, each Exchange in the plan shows where one stage ends and the next begins.
+
+Q: One task runs far longer than the rest of its stage. What is the likely cause?
++ Data skew
+- Too many executors
+- Column pruning
+- A small broadcast table
+! One partition holds much more data.
+! Check task time and shuffle read size in the stage page: compare the maximum with the median.
+
+Q: How can salting help a skewed join?
++ It spreads a hot key across several partitions
+- It encrypts the join key
+- It removes the need for any shuffle in the join
+- It sorts the small table first
+! Add a random suffix to the hot key and replicate the other side.
+! Salting helps joins and aggregations. Try AQE skew handling and broadcasting first, since both need less code.
+
+Q: What is the default spark.sql.shuffle.partitions?
++ 200
+- 8
+- 100
+- 1000
+! AQE can merge these at run time.
+! Tune it to the data size. A common target is partitions of roughly 100 to 200 MB after a shuffle.
+
+Q: Which can Adaptive Query Execution do?
++ Switch to a broadcast join using run-time sizes
+- Rewrite your business logic
+- Add executors to the cloud account
+- Rewrite CSV inputs as Parquet tables on disk permanently
+! It also merges small partitions and splits skewed ones.
+! AQE uses statistics from completed stages, so it can fix poor estimates made before the run.
+
+Q: What does it mean when a task spills?
++ Data did not fit in memory and went to disk
+- Rows were dropped
+- The driver restarted
+- The output partition was written twice to storage
+! Spill slows a job; consider more partitions or memory.
+! Spill appears in the stage metrics. Fix skew first, then partition count, then memory.
+
+Q: What does coalesce(n) do when reducing partitions?
++ Merges partitions without a full shuffle
+- Performs a full shuffle to balance n partitions
+- Sorts the data by n
+- Removes duplicate rows
+! repartition shuffles and balances.
+! Use it to reduce output files. A drastic coalesce can also reduce parallelism upstream in the same stage.
+
+Q: Which component turns a query into an optimised plan?
++ Catalyst
+- Tungsten
+- YARN
+- The block manager
+! Tungsten handles memory and code generation.
+! Read plans with df.explain('formatted'). Python UDFs are opaque to Catalyst.
+
+Q: What changed by default in Spark 4.0 for invalid casts and overflow?
++ ANSI mode raises errors
+- They silently return NULL
+- They are retried
+- They are logged and skipped
+! spark.sql.ansi.enabled is true by default.
+! This can break old jobs on upgrade. Use try_cast or try_divide where a NULL is what you want.
+
+H: A join of 2 TB to 5 MB runs as a sort-merge join. What is the first thing to try?
++ Broadcast the small side
+- Raise shuffle partitions to 20000 ~ The large shuffle still happens.
+- Cache the large table first ~ Caching does not remove the join shuffle and costs memory.
+- Coalesce both sides to 1 ~ One partition destroys parallelism.
+! It removes the shuffle of the 2 TB side.
+
+H: Executors die with out-of-memory errors in one stage, and one task reads 40 GB. Best first fix?
++ Address the skewed key
+- Add many more executors ~ The single large task still lands on one executor.
+- Increase the driver memory ~ The failure is on executors.
+- Use a longer timeout ~ Waiting does not reduce the data in the task.
+! One partition is far too big. Use AQE skew handling, salting or filtering.
+
+H: A job writes 50,000 tiny files per day. Which change helps most before the write?
++ Repartition by the partition column sensibly
+- Raise the number of shuffle partitions before writing ~ More tasks usually means more files.
+- Switch to CSV output ~ The file count stays and performance gets worse.
+- Add more executor cores ~ This changes parallelism, not how data is grouped.
+! Fewer tasks write to each directory, giving larger files.
+
+H: A DataFrame is used by three actions and is costly to build. What helps?
++ Persist it, then unpersist after use
+- Call explain() before each action ~ explain only prints the plan.
+- Register it as a temporary view ~ A view is a name; it is recomputed each time.
+- Collect it to the driver ~ This risks driver memory and leaves Spark.
+! Later actions reuse the stored partitions.
+
+# PySpark
+
+Q: Why prefer built-in functions to Python UDFs?
++ Catalyst can optimise them and data stays in the JVM
+- Built-ins are executed only on the driver process
+- UDFs cannot return strings
+- UDFs cannot be used in filters
+! Plain UDFs serialise rows to Python.
+! Order of preference: built-in function, then pandas UDF, then row-by-row Python UDF.
+
+Q: What makes pandas UDFs faster than row UDFs?
++ Arrow transfers data in vectorised batches
+- They skip the executors
+- They rewrite the Python function into Scala code
+- They cache every input
+! They still run Python, but on batches.
+! They receive and return pandas Series, so work is done on many rows per call.
+
+Q: What is risky about toPandas() on a large DataFrame?
++ All data is pulled into driver memory
+- It deletes the source
+- The source table's schema is rewritten on disk
+- It disables AQE
+! The same risk applies to collect().
+! Aggregate or limit first, or write the result out and read it elsewhere.
+
+Q: How should two conditions be combined in filter?
++ (col('a') > 1) & (col('b') < 2)
+- col('a') > 1 and col('b') < 2
+- col('a') > 1 && col('b') < 2
+- col('a') > 1 & col('b') < 2
+! Use & with parentheses; Python 'and' does not work on Columns.
+! In Python, & binds more tightly than comparisons, so each condition needs its own parentheses.
+
+Q: How does DataFrame union match columns?
++ By position
+- By name
+- By data type
+- By alphabetical order
+! Use unionByName to match names.
+! unionByName(other, allowMissingColumns=True) also fills columns missing on one side with NULL.
+
+Q: What does df.dropDuplicates(['id']) guarantee about which row stays?
++ Nothing: any one row per id may stay
+- The newest row stays
+- The first row in the file stays
+- The largest row stays
+! Use a window with ordering to choose.
+! For 'latest per id', use row_number over a window ordered by time, then filter to 1.
+
+Q: How do you broadcast a small DataFrame in a join?
++ large.join(broadcast(small), 'id')
+- large.broadcast(small, 'id')
+- large.join(small.collect(), 'id')
+- small.cache().join('id')
+! broadcast() is a hint from pyspark.sql.functions.
+! Spark also broadcasts automatically below spark.sql.autoBroadcastJoinThreshold, 10 MB by default.
+
+Q: What does cache() do when called?
++ Marks the data to be stored at the next computation
+- Immediately computes the data and stores it on disk
+- Writes a Parquet copy
+- Copies data to the driver
+! It is lazy.
+! Cache only data reused by several actions, and call unpersist() when done.
+
+Q: Which writes a partitioned Parquet dataset?
++ df.write.partitionBy('dt').parquet(path)
+- df.repartition('dt').save()
+- df.write.option('partition', 'dt').text(path)
+- df.write.bucket('dt').csv(path)
+! partitionBy on the writer creates directories per value.
+! Partition on low-cardinality columns that queries filter on, such as date.
+
+Q: Why give an explicit schema when reading CSV?
++ Avoids an inference pass and wrong types
+- Makes CSV splittable columnar data
+- Removes all NULLs
+- Turns on broadcast joins
+! Inference reads data and can guess wrongly.
+! A declared schema also protects you when a bad file would change the inferred types.
+
+H: for c in cols: df = df.withColumn(...) with 500 columns makes planning very slow. Fix?
++ Use one select or withColumns
+- Cache the DataFrame in the loop ~ Caching adds storage and keeps the loop's plan growth.
+- Raise shuffle partitions ~ This affects shuffles, not plan analysis.
+- Use collect() each step ~ This moves data to the driver and breaks scalability.
+! Each withColumn adds a projection, so the plan grows deeply.
+
+H: A Python UDF in a filter prevents Parquet pushdown. What is the best rewrite?
++ Express the logic with built-in column functions
+- Rewrite the same logic as a vectorised pandas UDF ~ Faster, but still opaque to the optimiser.
+- Cache before the filter ~ The full data is still read and cached.
+- Broadcast the UDF result ~ Broadcasting does not expose the logic.
+! Spark can then see the predicate and push what it can.
+
+H: row_number gives different 'latest' rows between runs. Why?
++ The ordering has ties
+- Window functions are random ~ They are deterministic when the ordering is unique.
+- partitionBy drops some rows ~ Partitioning only groups rows.
+- Too few executors ~ Cluster size does not define the logical order.
+! Add a unique column to orderBy to make it deterministic.
+
+# Batch pipelines
+
+Q: What makes a pipeline idempotent?
++ Rerunning it gives the same final result
+- It runs only once ever
+- It never fails
+- It can process many partitions in parallel
+! Retries and backfills then become safe.
+! Common tools are partition overwrite, MERGE on a business key, and deterministic run parameters.
+
+Q: Which load is usually idempotent for a daily partition?
++ Overwrite that day's partition
+- Append the day's rows
+- Append then count rows
+- Insert with a new run ID each time
+! A rerun replaces instead of duplicating.
+! Appending is only safe if something else deduplicates or tracks what was already loaded.
+
+Q: How does ELT differ from ETL?
++ Data is loaded first, then transformed in the target
+- Data is transformed before it is ever extracted
+- There is no transformation
+- Loading is always streaming
+! It uses warehouse or lakehouse compute.
+! ELT keeps raw data in the platform, so transformations can be changed and rerun.
+
+Q: What is a high-watermark incremental load?
++ Read rows changed since the last saved value
+- Truncate the target and reload every source row
+- Read only deleted rows
+- Read a random sample
+! Save the value only after a successful load.
+! Use a small overlap window and merge by key to catch rows that committed late.
+
+Q: Which changes does an updated_at watermark miss?
++ Hard deletes
+- New rows
+- Updated rows
+- Rows with later timestamps
+! A deleted row is no longer there to query.
+! Capture hard deletes with log-based CDC, soft-delete flags or periodic full comparisons.
+
+Q: Why is log-based CDC often preferred to polling?
++ It captures deletes and intermediate changes with low source load
+- It works without any access to the database or its logs
+- It removes the need for keys
+- It guarantees no schema changes
+! It reads the database transaction log.
+! It needs care with log retention: if the connector is down too long, you must take a new snapshot.
+
+Q: What is a backfill?
++ Processing past periods again or for the first time
+- Removing partitions that are past retention
+- Compacting small files
+- Copying logs to archive
+! Design jobs to take the period as a parameter.
+! Run large backfills in bounded chunks so they do not starve current loads.
+
+Q: Late records arrive for last week. What is a sound batch design?
++ Reprocess a lookback window and merge by key
+- Drop any record older than the current run date
+- Append them to today's partition
+- Stop the pipeline until fixed
+! Merging by key avoids duplicates.
+! Choose the lookback from how late data really arrives, and alert on anything later.
+
+Q: What is the write-audit-publish pattern?
++ Validate data in isolation before exposing it
+- Publish the data first and validate it afterwards
+- Write logs for every row
+- Encrypt before writing
+! Bad data never reaches consumers.
+! In Iceberg, write to a branch, run checks, then fast-forward main to publish.
+
+Q: Where should a bad record usually go?
++ A quarantine or dead-letter table with the reason
+- Silently dropped
+- The main table, with every failing column set to NULL
+- Into the job's log only
+! It can be inspected and replayed.
+! Record the error and source position so records can be replayed after a fix.
+
+H: A daily job is rerun and revenue doubles. What is the design flaw?
++ It appends without replacing or merging
+- It uses far too few shuffle partitions ~ Partition count does not duplicate data.
+- It reads Parquet files ~ The format is unrelated.
+- It runs on a schedule ~ Scheduling is fine when the write is idempotent.
+! Overwrite the partition or merge on a key.
+
+H: A watermark column uses the application's clock and some rows are missed. Safest remedy?
++ Overlap the window and merge by key
+- Move the saved watermark further ahead ~ That skips even more rows.
+- Append the overlap without keys ~ This creates duplicates.
+- Run the job less often ~ Late commits can still fall behind the saved value.
+! Rows committed late are read again without creating duplicates.
+
+H: You must reload two years of history while daily loads continue. Best plan?
++ Bounded chunks with their own resource limit
+- One job for the whole range ~ A late failure loses everything and hogs resources.
+- Pause every daily load until the reload has finished ~ Consumers lose fresh data.
+- Run all days at once ~ This overloads the source and the cluster.
+! Progress is restartable and daily SLAs are protected.
+
+# Airflow
+
+Q: In Airflow, what is a DAG?
++ Tasks and dependencies with no cycles
+- A worker process
+- A database that stores run history and task states
+- A type of executor
+! It defines what runs and in what order.
+! The graph defines order only. Operators define what each task does.
+
+Q: Which component decides when tasks are ready to run?
++ Scheduler
+- Web server
+- Triggerer
+- Metadata database
+! The executor then runs them.
+! The DAG processor parses files, the scheduler creates runs, the executor launches tasks and workers run them.
+
+Q: What is XCom meant for?
++ Small pieces of data between tasks
+- Streaming large datasets between worker nodes
+- Storing DAG code
+- Managing secrets
+! Pass a path to the data, not the data.
+! By default XComs live in the metadata database, so large values hurt it.
+
+Q: Which sensor setting frees the worker slot between checks?
++ mode='reschedule'
+- mode='poke'
+- retries=0
+- depends_on_past=True
+! Poke mode holds the slot while waiting.
+! Poke mode is fine for very short waits. Always set a timeout on a sensor.
+
+Q: What runs the waiting part of a deferrable operator?
++ Triggerer
+- Scheduler
+- DAG processor
+- Web server
+! It handles many waits asynchronously.
+! A deferred task releases its worker slot until the trigger fires.
+
+Q: What is the default value of catchup in Airflow 3?
++ False
+- True
+- Only for daily DAGs
+- It was removed
+! It was True by default in Airflow 2.
+! With catchup on, Airflow creates a run for every missed interval since the start date.
+
+Q: What replaced Datasets in Airflow 3?
++ Assets
+- SubDAGs
+- Pools
+- Variables
+! DAGs can be scheduled on asset updates.
+! A producer task declares outlets, and a consumer DAG sets schedule to those assets.
+
+Q: What should you use instead of SubDAGs?
++ TaskGroups
+- Pools
+- XComs
+- Connections
+! SubDAGs were removed in Airflow 3.
+! TaskGroups group tasks visually inside one DAG and do not create a separate DAG run.
+
+Q: How do you limit concurrent tasks that hit one database?
++ Assign them to a pool
+- Raise the retries
+- Use a longer schedule interval only
+- Turn on catchup
+! A pool has a fixed number of slots.
+! max_active_runs and max_active_tasks limit a DAG; a pool limits work across DAGs.
+
+Q: Which trigger rule runs a cleanup task whatever happened upstream?
++ all_done
+- all_success
+- one_success
+- none_skipped
+! The default is all_success.
+! A teardown task is another option when the step only cleans up resources.
+
+Q: Why avoid heavy code at the top level of a DAG file?
++ The file is parsed repeatedly
+- It runs only on workers once
+- It disables retries
+- It hides the tasks forever
+! Put work inside tasks.
+! Network calls or database queries at top level slow parsing and can stall scheduling.
+
+Q: Why should a task use the logical date or data interval, not now()?
++ Reruns then process the same period
+- now() is not available in Python
+- It makes tasks run faster
+- It avoids the scheduler
+! This keeps backfills correct.
+! Filter by the data interval, for example ts >= data_interval_start and ts < data_interval_end.
+
+Q: Which executor runs each task in its own pod?
++ KubernetesExecutor
+- LocalExecutor
+- CeleryExecutor by default
+- SequentialExecutor
+! It gives isolation at the cost of start-up time.
+! CeleryExecutor uses long-running workers with faster task start; Kubernetes gives per-task resources.
+
+H: Hundreds of sensors waiting on files block other tasks. What is the best change?
++ Make them deferrable
+- Make them poke much more often ~ Slots stay occupied and load rises.
+- Remove their timeouts ~ They can then occupy slots indefinitely.
+- Put them in one DAG ~ The number of held slots is unchanged.
+! Waiting moves to the triggerer and frees worker slots.
+
+H: A task succeeds, but the DAG's next step reads partial data from an external job. Fix?
++ Wait for the external job to finish
+- Add more retries to the next step ~ Retries do not guarantee complete input.
+- Use trigger rule all_done ~ That runs even after failure.
+- Add a fixed sleep ~ A guess will sometimes be too short.
+! Use a sensor or deferrable operator on the real completion state.
+
+H: A retried load task inserts duplicate rows. What should you change?
++ Make the load idempotent
+- Set retries to zero ~ This only moves the problem to manual reruns.
+- Add a second deduplicating load ~ This adds more writes.
+- Use a shorter schedule ~ Frequency does not stop duplicates.
+! Use merge or partition overwrite keyed by the data interval.
+
+# Orchestration concepts
+
+Q: What does an orchestrator mainly provide?
++ Scheduling, dependencies, retries and visibility
+- Distributed joins and aggregations over large tables
+- Columnar file storage
+- Message ordering
+! Heavy compute belongs in engines it triggers.
+! Keep the orchestrator light: it should trigger Spark, dbt or the warehouse, not process the data.
+
+Q: How does asset-based orchestration differ from task-based?
++ It models the data to keep fresh, with its lineage
+- It removes all dependencies
+- It runs only on streams
+- It runs tasks without any schedule, event or trigger
+! Dagster is a well-known example.
+! Asset-based tools can show what is stale and why, which task lists cannot.
+
+Q: Which retry setting is kindest to a struggling API?
++ Exponential backoff with a retry limit
+- Unlimited retries fired immediately after failure
+- No timeout
+- Retry every second forever
+! Backoff reduces load during an outage.
+! Add random jitter so many failed tasks do not retry at the same moment. Retry only transient errors.
+
+Q: Data arrives at unpredictable times. Which trigger fits best?
++ An event or asset update
+- A fixed yearly cron
+- Manual runs only
+- A sleep inside a task
+! Event-driven scheduling avoids idle waiting.
+! Add a fallback schedule or freshness alert in case the event never arrives.
+
+Q: What is the safest way to handle secrets in pipelines?
++ A secrets manager referenced at run time
+- Hard-coded in the DAG file
+- An environment file committed to the repository
+- In task logs
+! Rotate them and grant least access.
+! Never print secrets in logs, and prefer short-lived identities over long-lived keys.
+
+Q: What is a critical path?
++ The longest dependency chain that sets finish time
+- The task that has been retried the most times so far
+- The first task defined
+- The DAG with most tasks
+! Speeding up other tasks does not help the finish time.
+! Track it to predict SLA misses before the deadline passes.
+
+Q: Why add timeouts to tasks?
++ So a hung task fails and frees resources
+- So that independent tasks are able to run in parallel
+- So data is deduplicated
+- So logs are smaller
+! A hang can otherwise block silently.
+! Pair timeouts with alerts and idempotent retries, so a killed task can safely run again.
+
+H: A downstream DAG runs at 3 am hoping the upstream finished. Better design?
++ Trigger it from the upstream data asset
+- Run it at 4 am instead ~ This is still a guess.
+- Retry it every minute ~ Polling by failure creates noise.
+- Merge every upstream and downstream job into one DAG ~ This couples unrelated work.
+! It starts when the data is updated, not at a guessed time.
+
+H: An alert fires for every transient retry and people ignore alerts. Best change?
++ Alert on final failure or missed deadline
+- Send every retry alert to a larger group of people ~ More noise is ignored by more people.
+- Disable all alerting ~ Real failures go unnoticed.
+- Remove the retries ~ Transient errors become real failures.
+! Alerts then mean action is needed.
+
+# Iceberg fundamentals
+
+Q: What is Apache Iceberg?
++ An open table format for large analytic tables
+- A distributed engine for running SQL queries
+- A message broker
+- A columnar file format
+! Engines such as Spark, Flink and Trino use it.
+! It defines how files and metadata form a table. Storage and compute are separate choices.
+
+Q: What does the catalog keep for each table?
++ A pointer to the current metadata file
+- Every data row
+- The query plans
+- The latest Spark streaming checkpoint directory
+! Commits swap this pointer atomically.
+! The atomic pointer swap is what makes a commit all or nothing.
+
+Q: What does a manifest file list?
++ Data or delete files with their statistics
+- The users and roles allowed to query the table
+- Kafka offsets
+- Running queries
+! A manifest list groups the manifests of a snapshot.
+! The chain is metadata file, manifest list, manifests, then data files.
+
+Q: What is hidden partitioning?
++ Partition values are derived from columns, so queries need no partition column
+- Partitions are encrypted
+- Partition columns are stored but hidden from every query user
+- Data is not partitioned at all
+! Filtering on the timestamp is enough.
+! Transforms include year, month, day, hour, bucket and truncate.
+
+Q: What happens to old data when the partition spec evolves?
++ It stays in the old layout and is still readable
+- All of it is rewritten immediately to the new layout
+- It is deleted
+- It becomes unreadable
+! New writes use the new spec.
+! Query planning handles each spec separately. Rewrite old data only if performance needs it.
+
+Q: Why is renaming a column safe in Iceberg?
++ Columns are tracked by ID
+- Columns are tracked by position
+- All files are rewritten
+- Names are stored only in the engine
+! Old files still map correctly.
+! Each column has a permanent ID, so a dropped name reused later does not revive old values.
+
+Q: How is time travel possible?
++ Older snapshots remain referenced in metadata
+- The catalog copies the table daily
+- Readers replay Kafka
+- Files are versioned by the engine cache
+! Expired snapshots can no longer be queried.
+! Use FOR VERSION AS OF or FOR TIMESTAMP AS OF in Spark SQL, and rollback procedures to restore.
+
+Q: How are concurrent writers handled?
++ Optimistic concurrency with retry on conflict
+- One global lock held for the duration of each job
+- Last file written wins silently
+- Only one writer is ever permitted
+! The atomic metadata swap detects conflicts.
+! Two appends can both succeed after a retry; conflicting rewrites of the same files can fail.
+
+Q: What does merge-on-read do on a row delete?
++ Records the delete separately and applies it at read time
+- Rewrites every data file
+- Drops the partition
+- Rewrites the whole partition and blocks all readers
+! Writes are cheaper and reads do more work.
+! Too many delete files slow reads, so compact them regularly.
+
+Q: When is copy-on-write usually the better choice?
++ Read-heavy tables with infrequent updates
+- Constant small upserts
+- Tables receiving CDC upserts every few seconds
+- Tables never read
+! It pays the cost at write time.
+! The choice is set per operation: write.delete.mode, write.update.mode and write.merge.mode.
+
+Q: What does format v3 use for row-position deletes?
++ Deletion vectors
+- Equality delete logs only
+- Tombstone rows in Kafka
+- Hidden CSV files
+! They are bitmaps stored in Puffin files.
+! Each data file has at most one deletion vector in a snapshot, which limits delete-file build-up.
+
+H: A table is partitioned by day(ts). Which query prunes partitions?
++ WHERE ts >= TIMESTAMP '2026-12-01'
+- WHERE date_format(ts, 'MM-dd') = '12-01' ~ The wrapped column hides the range.
+- WHERE ts IS NOT NULL ~ This matches almost every partition.
+- WHERE id % 31 = 1 ~ It says nothing about ts.
+! Iceberg derives the partition filter from the column predicate.
+
+H: Two jobs overwrite the same partition at once. What can Iceberg do?
++ Reject the conflicting commit
+- Merge both sets of rows one by one ~ Commits are not merged this way.
+- Keep files from neither job ~ The first successful commit stands.
+- Lock all readers until done ~ Readers keep using the last committed snapshot.
+! Validation fails one writer, which must retry or fail.
+
+H: You daily query one tenant among millions. Which partition design is sensible?
++ bucket on tenant_id
+- identity on tenant_id ~ Millions of partitions create tiny files.
+- identity on an event timestamp ~ Nearly every value is unique.
+- no statistics at all ~ Removing statistics prevents skipping.
+! Buckets spread many values into a fixed number of groups and allow pruning.
+
+# Iceberg maintenance and performance
+
+Q: Which procedure compacts small data files?
++ rewrite_data_files
+- expire_snapshots
+- remove_orphan_files
+- rewrite_manifests
+! It can also sort or z-order.
+! Common strategies are binpack and sort, with a target file size of 512 MB by default.
+
+Q: What does expire_snapshots achieve?
++ Removes old snapshots and files no longer needed
+- Rewrites manifests without removing any history
+- Creates a backup
+- Sorts the table
+! It limits how far back you can time travel.
+! By default snapshots older than five days are eligible. Tags and branches can keep some longer.
+
+Q: What are orphan files?
++ Files in storage that no table metadata references
+- Deleted rows
+- Snapshots that are protected by a tag or a branch
+- Empty partitions
+! Failed writes can leave them behind.
+! expire_snapshots does not find files that were never committed; remove_orphan_files does.
+
+Q: Why keep a safe age threshold when removing orphan files?
++ In-progress writes may not be referenced yet
+- Young files are encrypted
+- Catalogs update monthly
+- Parquet footers need several days to be finalised
+! Too short a threshold can delete live data.
+! The default threshold is three days. Make it longer than your longest running write.
+
+Q: When is rewrite_manifests useful?
++ Many small manifests slow query planning
+- Data files are too large
+- A column must be renamed
+- A snapshot has to be tagged before it can be queried
+! Frequent commits create many manifests.
+! It reorganises manifests so planning can skip more of them; data files are not rewritten.
+
+Q: How does Iceberg prune files at planning time?
++ Uses partition values and column statistics in metadata
+- Lists every directory
+- Reads every row
+- Opens every data file footer on every executor first
+! This avoids costly object listing.
+! This is why Iceberg avoids listing directories, which is slow on object storage.
+
+Q: What can sorting data on a common filter column improve?
++ File skipping through tighter min and max ranges
+- Commit atomicity
+- Availability of the catalog during concurrent commits
+- Schema compatibility
+! Overlapping ranges prevent skipping.
+! Sort on the columns most often filtered, and check the gain with real queries.
+
+Q: What are branches useful for?
++ Writing and validating data away from the main line
+- Partitioning by day
+- Compressing metadata
+- Replacing the catalog with a directory of JSON files
+! This supports write-audit-publish.
+! Tags mark a fixed snapshot, for example end of month; branches can receive new commits.
+
+Q: Which statement upserts changes into an Iceberg table from Spark SQL?
++ MERGE INTO
+- INSERT OVERWRITE DIRECTORY
+- UPSERT TABLE
+- LOAD DATA
+! It updates and inserts in one commit.
+! Put partition columns in the ON condition to limit the files the MERGE has to examine.
+
+Q: Which catalog option exposes a standard HTTP API to many engines?
++ REST catalog
+- Hadoop directory listing
+- Spark checkpoint
+- Parquet footer
+! It decouples engines from catalog implementations.
+! AWS Glue, Hive Metastore, Nessie and Polaris are other catalog choices.
+
+H: Snapshots were expired, yet storage did not shrink much after compaction. Likely reason?
++ Snapshots, tags or branches still reference old files
+- Parquet cannot be deleted ~ Parquet files can be deleted like any object.
+- Compaction has already deleted every old file it replaced ~ It writes new files and keeps the old for history.
+- The catalog stores the data ~ The catalog stores pointers only.
+! A file stays while any retained snapshot needs it.
+
+H: Reads on a merge-on-read table keep getting slower. What is the likely fix?
++ Compact data together with its delete files
+- Commit much more often so that each delete file is smaller ~ That adds more small files and deletes.
+- Add more partition columns ~ This can fragment data further.
+- Retain more snapshots ~ History does not speed up current reads.
+! Fewer delete files mean less work at read time.
+
+H: Old snapshot expiry broke a long-running incremental reader. Why?
++ The snapshot it had reached was removed
+- Expiry renames columns ~ Expiry does not change schemas.
+- Readers need ZooKeeper ~ Iceberg does not require it.
+- Compaction changed the row values it had read ~ Compaction keeps the same logical rows.
+! Retention must exceed the longest reader lag.
+
+# Streaming fundamentals
+
+Q: What is event time?
++ When the event happened at the source
+- When the processing engine first read the event
+- When the job started
+- When the table was compacted
+! Processing time can be much later.
+! Windows based on event time give the same result when data is replayed.
+
+Q: What is a watermark for?
++ Bounding how late data may arrive and clearing state
+- Encrypting events
+- Balancing records evenly across source partitions
+- Naming checkpoints
+! Without it, state can grow without limit.
+! Watermark = latest event time seen minus the allowed delay. It trades completeness for state size.
+
+Q: Which window has fixed size and no overlap?
++ Tumbling
+- Sliding
+- Session
+- Global
+! Sliding windows can overlap.
+! Example: revenue for each 10-minute block. Each event belongs to exactly one window.
+
+Q: How does a session window close?
++ After a gap of inactivity
+- At midnight
+- After exactly 100 events
+- When a checkpoint runs
+! Its length varies per key.
+! Example: a user's visit ends after 30 minutes without clicks.
+
+Q: What does at-least-once delivery allow?
++ Duplicates
+- Silent loss
+- Reordering into the past only
+- Exactly one delivery
+! Make the sink idempotent.
+! At-most-once is the opposite: no duplicates, but data can be lost.
+
+Q: What do exactly-once results usually require?
++ Replayable source, checkpoints and a transactional or idempotent sink
+- A larger cluster
+- A single partition
+- At-most-once delivery with retries disabled on the sink
+! All parts must cooperate.
+! In practice it means exactly-once effect: work may repeat, but the result is written once.
+
+Q: Which Spark output mode emits only finalised aggregate rows?
++ Append
+- Complete
+- Update
+- Overwrite
+! For aggregations it needs a watermark.
+! Update mode emits changed rows; complete mode emits the whole result table each time.
+
+Q: What does the checkpoint location store?
++ Progress offsets and state
+- The source code
+- Only output data
+- Compiled application code and library versions
+! It lets a query restart where it left off.
+! Changing the query's stateful logic can make an old checkpoint unusable.
+
+Q: What is backpressure?
++ A slow consumer limiting how fast data is taken in
+- A producer sending records in reverse order to catch up
+- A security rule
+- A file compaction step
+! It prevents overload.
+! In Spark, maxOffsetsPerTrigger or maxFilesPerTrigger caps how much each batch reads.
+
+Q: Which trigger processes all available data and then stops?
++ availableNow
+- processingTime of 1 minute
+- continuous
+- A trigger that never ends
+! It suits incremental batch jobs.
+! It gives streaming-style incremental processing at batch cost.
+
+Q: When is batch a better choice than streaming?
++ Freshness of hours is acceptable
+- Fraud must be blocked in seconds
+- Alerts are needed instantly
+- Users need live positions
+! Batch is simpler and often cheaper.
+! Also ask who uses the data and what a delay actually costs them.
+
+H: The watermark delay is 10 minutes and the latest event is 12:30. What about an event from 12:05?
++ It may be dropped as too late
+- It is always included ~ Data older than the watermark has no guarantee.
+- It stops the query ~ Late data does not cause failure.
+- It moves the watermark back to 12:05 ~ The watermark does not move backwards.
+! The watermark is 12:20, and Spark does not promise to include older data.
+
+H: A stream-stream join's state grows forever. What is missing?
++ Watermarks and a time bound in the join
+- A much larger processing-time trigger ~ State still has no expiry.
+- More Kafka partitions ~ This spreads state but does not remove it.
+- Complete output mode ~ It does not bound join state.
+! Spark then knows when old rows can never match.
+
+H: A replayed micro-batch writes the same rows twice to a database. What fixes it?
++ Upsert by key or record the batch ID
+- Delete the checkpoint and restart it ~ The stream then loses its position and may replay more.
+- Shorten the trigger ~ Smaller batches can still be replayed.
+- Add executors ~ Capacity does not make writes idempotent.
+! The write becomes safe to repeat.
+
+# Kafka
+
+Q: Where is message ordering guaranteed?
++ Within a partition
+- Across the whole topic
+- Across all topics
+- Across consumer groups
+! Use one key for events that must stay ordered.
+! A hot key makes one partition hot, so choose keys that spread load while keeping required order.
+
+Q: A topic has 6 partitions and a group has 8 consumers. What happens?
++ Two consumers sit idle
+- Each gets every message
+- Partitions are split further
+- The group fails
+! A partition goes to one consumer in a group.
+! Partition count caps parallelism in a group. A second group receives all messages independently.
+
+Q: What is consumer lag?
++ Offsets produced but not yet consumed
+- The network round-trip time of each fetch request
+- Broker disk usage
+- The age of the cluster
+! Rising lag shows consumers falling behind.
+! Alert on lag that keeps growing, and on lag in time, not only in offsets.
+
+Q: Which producer setting waits for all in-sync replicas?
++ acks=all
+- acks=0
+- acks=1
+- linger.ms=0
+! Pair it with min.insync.replicas.
+! With replication factor 3, min.insync.replicas=2 is a common durable setting.
+
+Q: What does an idempotent producer prevent?
++ Duplicates caused by its own retries
+- Consumer crashes
+- Schema changes
+- All duplicates from the application
+! Application-level resends can still duplicate.
+! Exactly-once across topics also needs transactions and read_committed consumers.
+
+Q: What does log compaction keep?
++ At least the latest value for each key
+- Only the first value that was ever written for each key
+- Messages under 1 KB
+- Only unread messages
+! Useful for change-state topics.
+! A null value, called a tombstone, marks a key for removal.
+
+Q: What replaced ZooKeeper in Kafka 4.0?
++ KRaft
+- etcd
+- The schema registry
+- Kafka Connect
+! Metadata is managed by Kafka's own Raft quorum.
+! Brokers no longer need a separate ensemble to manage metadata.
+
+Q: What does a schema registry help with?
++ Controlling compatible schema evolution
+- Storing the committed offsets of every consumer group
+- Compressing disks
+- Choosing leaders
+! Producers cannot silently break consumers.
+! Backward compatibility lets consumers on the new schema read old data.
+
+Q: When should offsets be committed for at-least-once processing?
++ After the work has succeeded
+- Before reading the message
+- Only at shutdown
+- Never
+! Committing first risks losing data.
+! This can reprocess messages after a crash, so the processing must be idempotent.
+
+H: You add partitions to a keyed topic. What should you expect?
++ Some keys map to different partitions
+- Old messages are spread over them ~ Existing records stay where they are.
+- Order becomes global ~ Order remains per partition.
+- Consumers must be deleted ~ The group rebalances instead.
+! New messages for a key may land elsewhere, breaking order across the change.
+
+H: A consumer is slow per message and keeps being removed from its group. Likely cause?
++ It exceeds max.poll.interval.ms
+- The topic is compacted ~ Compaction does not remove consumers.
+- The producer is configured with acks=all ~ acks is a producer setting.
+- Retention is too long ~ Retention does not affect membership.
+! Poll fewer records, speed processing or raise the limit.
+
+H: You need one event never to be half-written across two output topics. What do you use?
++ Producer transactions with read_committed readers
+- Send to both topics from a producer that has acks=1 ~ It weakens durability and is not atomic.
+- A single consumer thread ~ Threading gives no atomic write.
+- Log compaction on both ~ Compaction is about retention by key.
+! Both writes become visible together or not at all.
+
+# Streaming into Iceberg
+
+Q: Which output modes does Spark streaming support for writing to Iceberg?
++ Append and complete
+- Append and update
+- Update only
+- Update and complete
+! Use foreachBatch with MERGE for upserts.
+! Complete mode replaces the table contents on each micro-batch.
+
+Q: How do you upsert a Spark stream into Iceberg?
++ foreachBatch running MERGE INTO
+- outputMode('update') on the sink
+- outputMode('complete') with keys
+- A watermark on the target table
+! Each micro-batch is merged by key.
+! Deduplicate inside each micro-batch first, keeping the newest change per key.
+
+Q: Why avoid very short trigger intervals?
++ They create many snapshots and small files
+- Iceberg rejects commits under an hour
+- Spark disables checkpoints
+- Partitions are dropped
+! The Iceberg docs suggest at least one minute.
+! Each micro-batch is a commit, so a 1 second trigger makes tens of thousands of snapshots a day.
+
+Q: What does fanout-enabled do for a partitioned streaming write?
++ Keeps writers open per partition, avoiding a sort
+- Copies each row into several target tables at once
+- Doubles the Kafka partitions
+- Compacts after each batch
+! It can use more memory.
+! Without it, rows must be sorted by partition within each task before writing.
+
+Q: When does the Flink Iceberg sink make data visible?
++ When a checkpoint completes and commits
+- For every record
+- Only after the whole job is cancelled or stopped
+- After compaction runs
+! Checkpoint interval drives freshness.
+! If checkpoints fail, data stops appearing even though the job is still running.
+
+Q: Which routine maintenance does a streaming Iceberg table need most?
++ Compaction and snapshot expiry
+- Vacuuming the Kafka topic
+- Rebuilding the catalog daily
+- Renaming partitions
+! Frequent commits pile up files and metadata.
+! Also rewrite manifests when planning slows, and clean orphan files periodically.
+
+Q: By default, what happens when a Spark streaming read meets an overwrite snapshot?
++ It fails with an exception
+- It reprocesses the whole table
+- It silently applies the deletes
+- It restarts from the start
+! Iceberg streaming reads expect appends.
+! Options such as streaming-skip-overwrite-snapshots skip them, but you then miss those changes.
+
+Q: Compaction keeps failing with conflicts from the writer. What helps?
++ Compact colder partitions, excluding those being written
+- Delete the checkpoint
+- Turn off the catalog
+- Merge the whole table into a single large partition
+! Separating the data touched reduces conflicts.
+! Partial progress commits in compaction can also limit the work lost to a conflict.
+
+Q: Where should a Spark streaming checkpoint live?
++ Durable storage, unique to that query
+- Executor local disk
+- Driver memory
+- One directory shared by every streaming query
+! Losing it loses progress and risks duplicates.
+! Never reuse a checkpoint for a different query or sink.
+
+Q: CDC events for one key may arrive out of order. What should MERGE check?
++ Apply a change only if its sequence is newer
+- Always apply whichever change was processed last
+- Apply deletes first
+- Ignore updates
+! Deduplicate per key, then compare log position or version.
+! Keep deletes as tombstones long enough that an older update cannot bring a row back.
+
+H: A Spark stream into Iceberg restarts after failing just after a commit. What prevents duplicates?
++ The sink recognises the already committed batch
+- Kafka removes each message once it has been read ~ Kafka keeps data for its retention period.
+- Snapshot expiry removes copies ~ Expiry never deduplicates rows.
+- Spark never replays batches ~ It does replay after failures.
+! Iceberg records query and epoch information and skips a replayed commit.
+
+H: A CDC stream runs MERGE every 30 seconds and reads slow down. Best combined response?
++ Merge-on-read, longer interval and regular compaction
+- Copy-on-write every second ~ This rewrites many files constantly.
+- Disable snapshot expiry ~ Metadata keeps growing.
+- Copy-on-write, short interval and primary key partitions ~ Very high cardinality produces tiny files.
+! This balances write cost, file count and read cost.
+
+H: A micro-batch has two updates for one key and MERGE fails. What is the fix?
++ Keep the latest change per key in the batch
+- Retry the same batch unchanged ~ It contains the same two rows.
+- Use complete output mode ~ It does not resolve duplicate source keys.
+- Raise the number of shuffle partitions before writing ~ The duplicates still both exist.
+! MERGE needs at most one source row per target row.
+
+# File formats and storage
+
+Q: Why is Parquet good for analytics?
++ Columnar layout lets engines read only needed columns
+- It is easy to edit by hand
+- Row-wise layout makes appending single records cheap
+- It needs no schema
+! It also keeps statistics for skipping.
+! Row group and column statistics also let engines skip data.
+
+Q: Which format is row-based and common for Kafka messages?
++ Avro
+- Parquet
+- ORC
+- Delta
+! It supports schema evolution.
+! Its schema travels with the data or sits in a registry, which suits evolving event streams.
+
+Q: What is the small files problem?
++ Overheads of opening and tracking many tiny files
+- Files that are too small for any codec to compress
+- Running out of column names
+- Data that cannot be partitioned
+! Compact to sensible sizes.
+! Too many tiny files increase object requests, metadata and short tasks.
+
+Q: Which column is usually a poor partition key?
++ A unique user ID
+- Event date
+- Country
+- Ingestion month
+! Very high cardinality creates tiny partitions.
+! Use bucketing on high-cardinality keys instead of partitioning by them.
+
+Q: Which codec is a common fast default for Parquet?
++ Snappy
+- BZip2
+- ZIP archives
+- No codec is possible
+! Zstandard is also popular.
+! Gzip compresses better than Snappy in many cases but costs more CPU.
+
+Q: What is predicate pushdown?
++ Filtering at the source so less data is read
+- Reordering filters so that they run after all joins
+- Pushing results to users
+- Sorting before writing
+! Statistics make whole chunks skippable.
+! Check the physical plan for PushedFilters to confirm it happens.
+
+Q: How do object stores differ from a file system?
++ Objects are replaced whole and directories are only prefixes
+- Objects can be edited in place at any byte position cheaply
+- Listing is always free and instant
+- They cannot store binary data
+! Table formats avoid relying on renames and listing.
+! So committing by renaming directories is unsafe or slow, which table formats solve.
+
+Q: Why is one large gzip CSV file slow in Spark?
++ It cannot be split among tasks
+- It contains more columns than Spark can parse
+- Spark cannot read gzip
+- It disables the driver
+! One task must read it all.
+! Use splittable formats such as Parquet, or many moderately sized files.
+
+Q: What is z-ordering for?
++ Clustering on several columns to improve skipping
+- Encrypting columns
+- Ordering commits
+- Removing duplicate rows across several columns
+! It is useful when queries filter on different columns.
+! It helps less as you add more columns, so choose two or three.
+
+H: A query reads 2 of 200 columns. Why is Parquet much cheaper than CSV here?
++ Only the needed column chunks are read
+- Parquet has no metadata ~ It has rich footer metadata.
+- CSV can never be read in parallel at all ~ Uncompressed CSV can often be split.
+- Parquet keeps data in memory ~ It is a file format on storage.
+! Columnar layout enables column pruning.
+
+H: Data is partitioned by customer_id with 5 million customers. What do you change?
++ Partition by date and bucket or cluster by customer
+- Add customer name as a second level of partitioning ~ This adds no useful layout.
+- Use smaller target files ~ This worsens the small files problem.
+- Store one file per row ~ This is the extreme form of the problem.
+! This keeps file counts manageable while still allowing skipping.
+
+# Data quality, governance and observability
+
+Q: Which check detects a repeated primary key?
++ Uniqueness
+- Completeness
+- Freshness
+- Validity
+! Completeness looks for missing values.
+! Run the check after deduplication and again on the target table.
+
+Q: What does a freshness check measure?
++ How recent the latest data is
+- How many columns the newest file contains
+- How large files are
+- Who queried the table
+! Alert when data is later than agreed.
+! Compare the newest event time and the last load time: they answer different questions.
+
+Q: What is a data contract?
++ An agreed schema and expectations between producer and consumer
+- A cloud billing plan
+- The partition spec and sort order of a table
+- A backup policy only
+! Breaking changes are caught early.
+! Include ownership, meaning, quality rules and how breaking changes are announced.
+
+Q: What does data lineage show?
++ Where data came from and what depends on it
+- The CPU and memory consumed by each task in a run
+- The password history
+- Only table sizes
+! It supports impact analysis.
+! Column-level lineage shows exactly which reports a change will break.
+
+Q: A source adds a nullable column. Which change type is this usually?
++ Backward compatible
+- Always breaking
+- A primary key change
+- A data loss event
+! Removing or retyping columns is riskier.
+! It is safe only if consumers ignore or tolerate unknown columns, so avoid SELECT * into fixed targets.
+
+Q: How should access to sensitive columns be handled?
++ Least privilege with masking or column controls
+- Read access for all users, reviewed once a year
+- Rename the column
+- Store it twice
+! Audit access as well.
+! Classify data first, then apply tags and policies to whole classes.
+
+Q: Which helps with a right-to-erasure request in a lakehouse?
++ Delete rows, then expire snapshots and remove old files
+- Hide the rows with a filtered view and keep all files
+- Rename the table
+- Expire nothing
+! Old snapshots still hold deleted data.
+! Also remove copies in raw zones, checkpoints and exports.
+
+Q: Row count suddenly drops by 90 percent but the job succeeded. What would catch it?
++ A volume anomaly check
+- A retry policy
+- A bigger executor
+- A longer schedule
+! Success of a job is not correctness of data.
+! Compare with the same weekday in earlier weeks to allow for normal patterns.
+
+H: A pipeline is green, but half the amounts became NULL after a source rename. What would have caught it?
++ A schema contract and a null-rate check
+- Retrying failed tasks ~ Nothing failed, so nothing retries.
+- A larger cluster ~ Capacity does not validate meaning.
+- Running the same schedule far more often ~ Bad data only arrives sooner.
+! The change is detected before publication.
+
+H: Finance and product report different revenue. What is the durable fix?
++ One agreed, governed metric definition
+- Average the two numbers ~ This gives a third wrong number.
+- Refresh both more often ~ The definitions still differ.
+- Let each dashboard filter as it likes ~ This creates more variants.
+! Both teams compute from the same rules and source.
+
+# Cloud, dbt and lakehouse platforms
+
+Q: What does separating storage and compute allow?
++ Scaling each independently
+- Removing the need for storage
+- Running without a catalog
+- Avoiding all network traffic
+! Several engines can share the data.
+! The catch is network reads, which caching and data skipping reduce.
+
+Q: What does a lakehouse combine?
++ Low-cost lake storage with warehouse-style tables
+- A message broker with an in-memory caching layer
+- Two relational databases
+- Spreadsheets with APIs
+! Table formats add transactions and schema control.
+! It supports SQL analytics and machine learning on one copy of data.
+
+Q: What does ref() do in dbt?
++ Declares a dependency between models
+- Creates a new user in the target data warehouse
+- Starts a Spark cluster
+- Encrypts a column
+! dbt builds its DAG from these.
+! It also resolves names correctly in each environment.
+
+Q: Which dbt feature implements SCD Type 2 history?
++ Snapshots
+- Seeds
+- Exposures
+- Macros
+! Snapshots record how rows change.
+! Strategies include timestamp and check, and they add validity columns.
+
+Q: What does a dbt incremental model with unique_key avoid?
++ Duplicate rows for the same key
+- All compute cost
+- The need to run any warehouse compute at all
+- Schema tests
+! Depending on strategy it merges or replaces.
+! On later runs, filter the source with is_incremental() to process only new rows.
+
+Q: What is the usual effect of partition filters on a cloud warehouse bill?
++ Less data scanned and lower cost
+- More data scanned
+- No change, since bills depend only on storage
+- Storage is doubled
+! Check the engine's pricing model.
+! Clustering, fewer columns and materialised results also reduce scanned data.
+
+Q: Why use infrastructure as code?
++ Repeatable, reviewable environments
+- Faster SQL joins
+- Smaller data files through better compression
+- Exactly-once delivery
+! Terraform is a common tool.
+! It also shows drift and makes disaster recovery repeatable.
+
+Q: When are spot or preemptible nodes suitable?
++ Retryable batch work that tolerates interruption
+- A single irreplaceable driver with no recovery
+- Primary databases without replicas
+- Work that cannot be repeated
+! They are cheaper but can be reclaimed.
+! Keep the driver on stable capacity and let executors use spot nodes.
+
+H: A dbt incremental model misses late-arriving rows. What is a good change?
++ Reprocess a lookback window with a unique_key
+- Keep only rows past the newest timestamp ~ That is what misses them.
+- Convert the model to a seed ~ Seeds are for small static files.
+- Remove all tests ~ Tests do not affect which rows load.
+! Late rows are picked up and merged without duplicates.
+
+H: A cloud warehouse bill jumps and queries scan whole tables. What do you check first?
++ Query filters against partitioning or clustering
+- The colour of dashboards ~ It does not affect scanned data.
+- The number of dashboards reading each table ~ This does not change query scans.
+- The length of table names ~ Names have no cost effect.
+! Missing pruning is a common cause of large scans.
+
+# System design scenarios
+
+Q: Daily sales dashboard, data needed by 7 am. What is the simplest sound design?
++ Scheduled batch with quality checks and alerts
+- Sub-second streaming cluster
+- Manual export each morning
+- A query on the production database for every view
+! Match the design to the freshness need.
+! State the assumptions: volume, late data, who is alerted and how to rerun.
+
+Q: Events must reach an analytics table within 5 minutes. What fits?
++ Kafka, a streaming job and Iceberg with scheduled compaction
+- A weekly batch export
+- Email of CSV files
+- A nightly batch export loaded by a manual script
+! Minute-level commits plus maintenance.
+! Mention checkpointing, deduplication, schema handling and monitoring.
+
+Q: A nightly job now exceeds its window. What should you do first?
++ Measure where time goes using the plan and Spark UI
+- Double the cluster blindly
+- Rewrite the entire job in a different programming language
+- Drop data quality checks
+! Find the bottleneck before changing things.
+! Look for skew, spill, full scans and repeated computation.
+
+Q: A bug corrupted three days of output. What design makes recovery easy?
++ Keep raw data and rerun idempotent jobs for those days
+- Edit rows by hand
+- Delete the pipeline
+- Append corrected rows on top of the bad ones by hand
+! Replayable raw input is the safety net.
+! Versioned code and table snapshots also help you find what changed.
+
+Q: A consumer needs a stable schema while the source changes often. What helps?
++ A contract and a curated layer between them
+- Give the consumer direct access to the raw source data
+- Use SELECT * everywhere
+- Disable schema checks
+! The curated layer absorbs source changes.
+! Agree on versioning and a notice period for breaking changes.
+
+Q: Offsets were committed but the table write failed. What is the risk?
++ Data loss
+- Duplicate data only
+- Faster processing
+- Nothing at all
+! Commit progress only after the write succeeds.
+! The safe order is write, then commit offsets, with an idempotent write.
+
+Q: How would you prove a migrated pipeline matches the old one?
++ Run both in parallel and compare counts and key aggregates
+- Check that the new job finishes without any errors
+- Compare file names
+- Check the code length
+! Parallel runs expose differences before cutover.
+! Define acceptable differences first, then investigate every mismatch.
+
+Q: Which metric best shows a streaming pipeline is meeting its promise?
++ End-to-end latency against the target
+- Total number of dashboards reading from the table
+- Cluster name
+- Count of dashboards
+! Also watch lag and error rate.
+! Use percentiles such as p95 or p99, not only the average.
+
+H: Design ingestion where events can arrive twice and up to a day late. Which is essential?
++ A stable event ID and merge-based deduplication
+- Partitioning the data by processing time only ~ Event-time reports would be wrong.
+- Acknowledge before writing ~ This risks losing data.
+- Drop anything over a minute late ~ This breaks the stated requirement.
+! Retries and late arrivals then do not change totals.
+
+H: Dashboards need 1-minute freshness; month-end finance needs exact restated numbers. Best design?
++ Streaming for freshness plus batch reconciliation
+- A monthly batch only ~ Dashboards would be stale.
+- Streaming only, with no reprocessing of late data ~ Finance could not restate.
+- Two unrelated data sources ~ Numbers would drift apart.
+! Each need is met, and the batch run corrects late or changed data.
+
+H: A producer may change schema without warning. Where do you enforce compatibility?
++ At ingestion with a registry or contract
+- Only in the final dashboard ~ Damage has already spread.
+- Separately inside each analyst's own query ~ Checks would be inconsistent.
+- Nowhere, and infer types ~ Silent type changes corrupt data.
+! Bad changes are stopped before they reach tables.

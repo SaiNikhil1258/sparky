@@ -1,0 +1,1246 @@
+-- Spark questions for:  python spark_sql.py --questions spark_questions.txt
+
+-- @section LEVEL 1: SELECT AND FILTER
+-- @question 1.1
+-- @mode pyspark
+-- @text Names and cities of customers in Hyderabad.
+customers.filter(F.col("city") == "Hyderabad").select("customer_name", "city");
+
+-- @question 1.2
+-- @mode pyspark
+-- @text order_id and status of web orders that are not cancelled, for customer_id 10.
+orders.filter((F.col("customer_id") == 10) & (F.col("channel") == "web") & (F.col("status") != "cancelled")).select("order_id", "status");
+
+-- @question 1.3
+-- @mode pyspark
+-- @text product_name and margin (list_price - cost_price, 2 decimals) for the Books category.
+products.filter(F.col("category") == "Books").select("product_name", F.round(F.col("list_price") - F.col("cost_price"), 2).alias("margin"));
+
+-- @question 1.4
+-- @mode pyspark
+-- @text The distinct order statuses.
+orders.select("status").distinct();
+
+-- @section LEVEL 2: AGGREGATIONS
+-- @question 2.1
+-- @mode pyspark
+-- @text Number of orders per status.
+orders.groupBy("status").count();
+
+-- @question 2.2
+-- @mode pyspark
+-- @text Per category: product count and average list_price (2 decimals).
+products.groupBy("category").agg(F.count("*").alias("products"), F.round(F.avg("list_price"), 2).alias("avg_price"));
+
+-- @question 2.3
+-- @mode pyspark
+-- @text Cities with at least 500 customers, with the count.
+customers.groupBy("city").count().filter(F.col("count") >= 500);
+
+-- @question 2.4
+-- @mode pyspark
+-- @text Per channel: all orders and delivered orders.
+orders.groupBy("channel").agg(F.count("*").alias("orders"), F.count_if(F.col("status") == "delivered").alias("delivered"));
+
+-- @section LEVEL 3: JOINS
+-- @question 3.1
+-- @mode pyspark
+-- @text Number of orders per customer city.
+orders.join(customers, "customer_id").groupBy("city").count();
+
+-- @question 3.2
+-- @mode pyspark
+-- @text Number of customers who never ordered (one row, one column).
+customers.join(orders, "customer_id", "left_anti").agg(F.count("*"));
+
+-- @question 3.3
+-- @mode pyspark
+-- @text Revenue (quantity * unit_price, 2 decimals) per product category.
+order_items.join(products, "product_id").groupBy("category").agg(F.round(F.sum(F.col("quantity") * F.col("unit_price")), 2).alias("revenue"));
+
+-- @question 3.4
+-- @mode pyspark
+-- @text emp_name and manager name for employees 1 to 20 who have a manager.
+employees.alias("e").join(employees.alias("m"), F.col("e.manager_id") == F.col("m.emp_id")).filter(F.col("e.emp_id") <= 20).select(F.col("e.emp_name"), F.col("m.emp_name").alias("manager"));
+
+-- @section LEVEL 4: WINDOW FUNCTIONS
+-- @question 4.1
+-- @mode pyspark
+-- @text Latest order_id of customers 1 to 50 (ties: highest order_id). Columns: customer_id, order_id.
+orders.filter("customer_id <= 50").withColumn("rn", F.row_number().over(Window.partitionBy("customer_id").orderBy(F.desc("order_ts"), F.desc("order_id")))).filter("rn = 1").select("customer_id", "order_id");
+
+-- @question 4.2
+-- @mode pyspark
+-- @text Top 2 salaries per department using dense_rank. Columns: dept, emp_name, salary.
+employees.withColumn("r", F.dense_rank().over(Window.partitionBy("dept").orderBy(F.desc("salary")))).filter("r <= 2").select("dept", "emp_name", "salary");
+
+-- @question 4.3
+-- @mode pyspark
+-- @text For customer 10: order_id and the previous order_id in time order (NULL for the first).
+orders.filter("customer_id = 10").select("order_id", F.lag("order_id").over(Window.partitionBy("customer_id").orderBy("order_ts", "order_id")).alias("previous"));
+
+-- @question 4.4
+-- @mode pyspark
+-- @text emp_name, dept and salary minus the department average (0 decimals).
+employees.select("emp_name", "dept", F.round(F.col("salary") - F.avg("salary").over(Window.partitionBy("dept")), 0).alias("diff"));
+
+-- @section LEVEL 5: CLEANING AND DATES
+-- @question 5.1
+-- @mode pyspark
+-- @text raw_id and clean_name (trimmed, single spaces, Proper Case) for raw_id 1 to 20.
+raw_signups.filter("raw_id <= 20").select("raw_id", F.initcap(F.regexp_replace(F.trim(F.lower("full_name")), "[ ]+", " ")).alias("clean_name"));
+
+-- @question 5.2
+-- @mode pyspark
+-- @text One row per tag (trimmed) with how often it is used, ignoring NULL tags.
+raw_signups.select(F.explode(F.split("tags", ",")).alias("tag")).groupBy(F.trim("tag").alias("tag")).count();
+
+-- @question 5.3
+-- @mode pyspark
+-- @text Orders per month, the month kept as a date.
+orders.groupBy(F.trunc("order_ts", "month").alias("month_start")).count();
+
+-- @question 5.4
+-- @mode pyspark
+-- @text Average days from order date to ship_date per channel (2 decimals), shipped orders only.
+orders.filter("ship_date is not null").groupBy("channel").agg(F.round(F.avg(F.datediff("ship_date", F.to_date("order_ts"))), 2).alias("avg_days"));
+
+-- @section LEVEL 6: PERFORMANCE (the plan is checked)
+-- @question 6.1
+-- @mode pyspark
+-- @text Reduce the order_id column of orders to 2 partitions without a shuffle.
+-- @show orders.select("order_id").repartition(2)
+-- @max_shuffles 0
+orders.select("order_id").coalesce(2);
+
+-- @question 6.2
+-- @mode pyspark
+-- @text order_id and status of cancelled and returned orders, with no shuffle.
+-- @show orders.filter("status = 'cancelled'").union(orders.filter("status = 'returned'")).distinct().select("order_id", "status")
+-- @max_shuffles 0
+orders.filter(F.col("status").isin("cancelled", "returned")).select("order_id", "status");
+
+-- @section LEVEL 7: HOW SPARK WORKS
+-- @question 7.1
+-- @mode choice
+-- @text Which of these is a lazy transformation?
+-- @show A) count()
+-- @show B) collect()
+-- @show C) filter()
+-- @show D) show()
+-- @why Transformations only build the plan. Actions run it.
+C;
+
+-- @question 7.2
+-- @mode choice
+-- @text What usually makes Spark start a new stage?
+-- @show A) A shuffle
+-- @show B) A filter
+-- @show C) A select
+-- @show D) A withColumn
+-- @why Data must be redistributed, which splits the job into stages.
+A;
+
+-- @question 7.3
+-- @mode choice
+-- @text Which reduces the number of partitions without a full shuffle?
+-- @show A) repartition(2)
+-- @show B) coalesce(2)
+-- @show C) distinct()
+-- @show D) orderBy()
+-- @why coalesce merges existing partitions.
+B;
+
+-- @question 7.4
+-- @mode choice
+-- @text What is the default of spark.sql.shuffle.partitions?
+-- @show A) 8
+-- @show B) 64
+-- @show C) 100
+-- @show D) 200
+-- @why It is 200 unless changed. This program sets 8.
+D;
+
+-- @question 7.5
+-- @mode choice
+-- @text When is a cached DataFrame actually stored?
+-- @show A) When cache() is called
+-- @show B) At the first action that computes it
+-- @show C) When the session ends
+-- @show D) At import time
+-- @why cache() is lazy.
+B;
+
+-- @question 7.6
+-- @mode choice
+-- @text Which transformation is narrow?
+-- @show A) groupBy().count()
+-- @show B) distinct()
+-- @show C) filter()
+-- @show D) orderBy()
+-- @why Each output partition needs only one input partition.
+C;
+
+-- @question 7.7
+-- @mode choice
+-- @text Where does your main program, with the SparkSession, run?
+-- @show A) On every executor
+-- @show B) On the driver
+-- @show C) In the cluster manager
+-- @show D) In the shuffle service
+-- @why The driver plans the work and sends tasks to executors.
+B;
+
+-- @question 7.8
+-- @mode choice
+-- @text How many tasks does a stage have?
+-- @show A) One per executor
+-- @show B) One per core
+-- @show C) One per partition
+-- @show D) One per job
+-- @why Each task processes one partition.
+C;
+
+-- @question 7.9
+-- @mode choice
+-- @text What is the main risk of collect() on a huge DataFrame?
+-- @show A) The driver runs out of memory
+-- @show B) The source files are deleted
+-- @show C) The schema changes
+-- @show D) The cache is disabled
+-- @why Every row is brought to the driver.
+A;
+
+-- @question 7.10
+-- @mode choice
+-- @text What does a broadcast hash join do?
+-- @show A) Sorts both sides
+-- @show B) Copies the small side to every executor
+-- @show C) Writes both sides to disk first
+-- @show D) Sends everything to the driver to join
+-- @why The large side then needs no shuffle.
+B;
+
+-- @question 7.11
+-- @mode choice
+-- @text Which can Adaptive Query Execution do at run time?
+-- @show A) Only merge shuffle partitions
+-- @show B) Only change the join type
+-- @show C) Only split skewed partitions
+-- @show D) All three of these
+-- @why AQE re-plans using statistics from finished stages.
+D;
+
+-- @question 7.12
+-- @mode choice
+-- @text Why prefer built-in functions over Python UDFs?
+-- @show A) UDFs cannot return strings
+-- @show B) Spark can optimise built-ins and avoids Python overhead
+-- @show C) UDFs only run on the driver
+-- @show D) Built-ins use less disk
+-- @why A Python UDF is a black box and moves rows through Python.
+B;
+
+-- Levels 11 to 28: the SQL questions, answered with DataFrames (SQL 8.3 is Spark 18.3).
+
+-- @section LEVEL 11: PYSPARK - FILTER, SORT, LIMIT (SELECT, WHERE, ORDER BY, DISTINCT, LIKE, IN, BETWEEN, IS NULL)
+
+-- @question 11.2
+-- @mode pyspark
+-- @text List active customers (is_active is true) whose segment is Gold or Platinum.
+-- @sqltwin 1.2
+customers.filter(col("is_active") & col("segment").isin("Gold", "Platinum")).select("customer_id", "customer_name", "segment");
+
+-- @question 11.3
+-- @mode pyspark
+-- @text List products with list_price from 100 to 200 inclusive, most expensive first.
+-- @sqltwin 1.3
+-- @order 3
+-- @tail ORDER BY list_price DESC
+products.filter(col("list_price").between(100, 200)).select("product_id", "product_name", "list_price").orderBy(desc("list_price"));
+
+-- @question 11.5
+-- @mode pyspark
+-- @text Customers with no email on file.
+-- @sqltwin 1.5
+customers.filter(col("email").isNull()).select("customer_id", "customer_name");
+
+-- @question 11.6
+-- @mode pyspark
+-- @text Show the name and price of the 10 most expensive products, highest price first.
+-- @sqltwin 1.6
+-- @order 2
+-- @tail ORDER BY list_price DESC LIMIT 10
+products.select("product_name", "list_price").orderBy(desc("list_price")).limit(10);
+
+-- @question 11.7
+-- @mode pyspark
+-- @text Show 20 orders from the web or mobile_app channel whose status is not cancelled.
+-- @sqltwin 1.7
+-- @tail LIMIT 20
+orders.filter(col("channel").isin("web", "mobile_app") & (col("status") != "cancelled")).select("order_id", "channel", "status").limit(20);
+
+-- @question 11.8
+-- @mode pyspark
+-- @text Products whose name starts with Books.
+-- @sqltwin 1.8
+products.filter(col("product_name").startswith("Books")).select("product_id", "product_name");
+
+-- @question 11.9
+-- @mode pyspark
+-- @text Show 10 orders whose discount_pct is missing (NULL, which is not the same as 0).
+-- @sqltwin 1.9
+-- @tail LIMIT 10
+orders.filter(col("discount_pct").isNull()).select("order_id", "discount_pct").limit(10);
+
+-- @section LEVEL 12: PYSPARK - EXPRESSIONS, CASE, STRINGS, NULL HANDLING, CASTING
+
+-- @question 12.1
+-- @mode pyspark
+-- @text For 10 order items, show the line total (quantity times unit_price).
+-- @sqltwin 2.1
+-- @round line_total to 2 decimals
+-- @tail LIMIT 10
+order_items.select("order_id", "line_no", "quantity", "unit_price", round(col("quantity") * col("unit_price"), 2).alias("line_total")).limit(10);
+
+-- @question 12.2
+-- @mode pyspark
+-- @text For 10 products, show margin (list_price - cost_price) and margin as a percent of list_price.
+-- @sqltwin 2.2
+-- @round margin to 2 decimals, margin_pct to 1 decimals
+-- @tail LIMIT 10
+products.select("product_id", "list_price", "cost_price", round(col("list_price") - col("cost_price"), 2).alias("margin"), round(100.0 * (col("list_price") - col("cost_price")) / col("list_price"), 1).alias("margin_pct")).limit(10);
+
+-- @question 12.3
+-- @mode pyspark
+-- @text For 10 products, label list_price: 'budget' below 50, 'mid' from 50 to below 200, 'premium' 200 and up.
+-- @sqltwin 2.3
+-- @tail LIMIT 10
+products.select("product_id", "list_price", when(col("list_price") < 50, "budget").when(col("list_price") < 200, "mid").otherwise("premium").alias("price_tier")).limit(10);
+
+-- @question 12.4
+-- @mode pyspark
+-- @text For 10 customers, show the name and a cleaned copy: trimmed, then Proper Case.
+-- @sqltwin 2.4
+-- @tail LIMIT 10
+customers.select("customer_name", initcap(lower(trim("customer_name"))).alias("clean_name")).limit(10);
+
+-- @question 12.5
+-- @mode pyspark
+-- @text For 10 customers with an email, split the lower-cased email into username (before @) and domain (after @).
+-- @sqltwin 2.5
+-- @tail LIMIT 10
+customers.filter(col("email").isNotNull()).select("email", substring_index(lower("email"), "@", 1).alias("username"), substring_index(lower("email"), "@", -1).alias("domain")).limit(10);
+
+-- @question 12.6
+-- @mode pyspark
+-- @text For 10 orders, replace a NULL discount_pct with 0 and compute price_multiplier = (100 - discount) / 100.
+-- @sqltwin 2.6
+-- @tail LIMIT 10
+orders.select("order_id", "discount_pct", coalesce("discount_pct", lit(0)).alias("discount_filled"), ((100 - coalesce("discount_pct", lit(0))) / 100.0).alias("price_multiplier")).limit(10);
+
+-- @question 12.8
+-- @mode pyspark
+-- @text For 5 orders, cast order_id to text, order_ts to date and discount_pct to double; also cast '2026-01-05' to a date.
+-- @sqltwin 2.8
+-- @tail LIMIT 5
+orders.select(col("order_id").cast("string"), col("order_ts").cast("date").alias("order_date"), col("discount_pct").cast("double").alias("discount_double"), to_date(lit("2026-01-05")).alias("literal_date")).limit(5);
+
+-- @question 12.9
+-- @mode pyspark
+-- @text For 5 orders, build a code like ORD-000123 (order_id padded to 6 digits).
+-- @sqltwin 2.9
+-- @tail LIMIT 5
+orders.select("order_id", concat(lit("ORD-"), lpad(col("order_id").cast("string"), 6, "0")).alias("order_code")).limit(5);
+
+-- @question 12.10
+-- @mode pyspark
+-- @text For 10 customers with an email shaped first.last..., extract the last name with a regular expression (lower case).
+-- @sqltwin 2.10
+-- @tail LIMIT 10
+customers.filter(col("email").isNotNull()).select("email", regexp_extract(lower("email"), "^([a-z]+)[.]([a-z]+)", 2).alias("last_name")).limit(10);
+
+-- @section LEVEL 13: PYSPARK - AGGREGATION (COUNT, SUM, AVG, MIN, MAX, GROUP BY, HAVING, conditional aggregation)
+
+-- @question 13.1
+-- @mode pyspark
+-- @text How many orders per status, biggest first?
+-- @sqltwin 3.1
+-- @order 2
+-- @tail ORDER BY orders DESC
+orders.groupBy("status").agg(count("*").alias("orders")).orderBy(desc("orders"));
+
+-- @question 13.2
+-- @mode pyspark
+-- @text Over all order items: total revenue, average line total, smallest and largest line total.
+-- @sqltwin 3.2
+-- @round revenue to 2 decimals, avg_line to 2 decimals
+order_items.withColumn("t", col("quantity") * col("unit_price")).agg(round(sum("t"), 2).alias("revenue"), round(avg("t"), 2).alias("avg_line"), min("t").alias("min_line"), max("t").alias("max_line"));
+
+-- @question 13.5
+-- @mode pyspark
+-- @text From customers, count: all rows, rows with an email, rows without one, distinct cities and distinct segments.
+-- @sqltwin 3.5
+customers.agg(count("*").alias("all_rows"), count("email").alias("rows_with_email"), (count("*") - count("email")).alias("rows_without_email"), countDistinct("city").alias("distinct_cities"), countDistinct("segment").alias("distinct_segments"));
+
+-- @question 13.6
+-- @mode pyspark
+-- @text Per channel: all orders, delivered orders, and the percent of orders cancelled.
+-- @sqltwin 3.6
+-- @round cancel_pct to 2 decimals
+-- @tail ORDER BY cancel_pct DESC
+orders.groupBy("channel").agg(count("*").alias("orders"), count_if(col("status") == "delivered").alias("delivered"), round(100.0 * count_if(col("status") == "cancelled") / count("*"), 2).alias("cancel_pct")).orderBy(desc("cancel_pct"));
+
+-- @question 13.9
+-- @mode pyspark
+-- @text Find event_ids that appear more than once in web_events, with how many copies (top 10, most copies first).
+-- @sqltwin 3.9
+-- @tail ORDER BY copies DESC, event_id LIMIT 10
+web_events.groupBy("event_id").agg(count("*").alias("copies")).filter("copies > 1").orderBy(desc("copies"), "event_id").limit(10);
+
+-- @question 13.10
+-- @mode pyspark
+-- @text Per calendar year: distinct customers who ordered, and total orders.
+-- @sqltwin 3.10
+-- @tail ORDER BY yr
+orders.groupBy(year("order_ts").alias("yr")).agg(countDistinct("customer_id").alias("buyers"), count("*").alias("orders")).orderBy("yr");
+
+-- @section LEVEL 14: PYSPARK - DATES AND TIMESTAMPS
+
+-- @question 14.2
+-- @mode pyspark
+-- @text Count orders per month, labelling each month as text like 2026-03, oldest first.
+-- @sqltwin 4.2
+-- @tail ORDER BY 1
+orders.groupBy(date_format("order_ts", "yyyy-MM").alias("order_month")).count().orderBy("order_month");
+
+-- @question 14.4
+-- @mode pyspark
+-- @text Count the orders placed in July, August and September 2026.
+-- @sqltwin 4.4
+orders.filter((col("order_ts") >= "2026-07-01") & (col("order_ts") < "2026-10-01")).agg(count("*"));
+
+-- @question 14.5
+-- @mode pyspark
+-- @text Count orders placed in the 30 days that end on 2026-11-23 (that day included).
+-- @sqltwin 4.5
+orders.filter((col("order_ts") >= date_sub(lit("2026-11-23").cast("date"), 29)) & (col("order_ts") < date_add(lit("2026-11-23").cast("date"), 1))).agg(count("*"));
+
+-- @question 14.6
+-- @mode pyspark
+-- @text Per channel, for shipped orders: average and maximum days from order date to ship date.
+-- @sqltwin 4.6
+-- @round avg_days_to_ship to 2 decimals
+orders.filter(col("ship_date").isNotNull()).withColumn("d", datediff("ship_date", to_date("order_ts"))).groupBy("channel").agg(round(avg("d"), 2).alias("avg_days_to_ship"), max("d").alias("max_days_to_ship"));
+
+-- @question 14.7
+-- @mode pyspark
+-- @text Of orders that have a delivery date, what percent arrived within 5 days of shipping?
+-- @sqltwin 4.7
+-- @round pct_within_5_days to 2 decimals
+orders.filter(col("delivery_date").isNotNull()).agg(round(100.0 * count_if(datediff("delivery_date", "ship_date") <= 5) / count("*"), 2).alias("pct_within_5_days"));
+
+-- @question 14.9
+-- @mode pyspark
+-- @text For 10 customers: account age on 2026-11-23 in days and in whole months.
+-- @sqltwin 4.9
+-- @tail LIMIT 10
+customers.select("customer_id", "signup_date", datediff(lit("2026-11-23").cast("date"), col("signup_date")).alias("age_days"), floor(months_between(lit("2026-11-23").cast("date"), col("signup_date"))).cast("int").alias("age_months")).limit(10);
+
+-- @question 14.10
+-- @mode pyspark
+-- @text Count customers by tenure on 2026-11-23: '0-6 months', '6-12 months', '1-2 years', '2+ years', youngest group first.
+-- @sqltwin 4.10
+-- @tail ORDER BY MIN(signup_date) DESC
+customers.withColumn("m", months_between(lit("2026-11-23").cast("date"), col("signup_date"))).groupBy(when(col("m") < 6, "0-6 months").when(col("m") < 12, "6-12 months").when(col("m") < 24, "1-2 years").otherwise("2+ years").alias("tenure")).agg(count("*").alias("customers"), max("signup_date").alias("s")).orderBy(desc("s")).drop("s");
+
+-- @question 14.15
+-- @mode pyspark
+-- @text Timestamps are stored in UTC. Count orders by hour of day in India time.
+-- @sqltwin 4.15
+-- @tail ORDER BY 1
+orders.groupBy(hour(from_utc_timestamp("order_ts", "Asia/Kolkata")).alias("ist_hour")).count().orderBy("ist_hour");
+
+-- @question 14.16
+-- @mode pyspark
+-- @text Orders per Indian fiscal year (April to March). Label by the year in which it starts.
+-- @sqltwin 4.16
+-- @tail ORDER BY 1
+orders.groupBy(when(month("order_ts") >= 4, year("order_ts")).otherwise(year("order_ts") - 1).alias("fiscal_year_start")).count().orderBy("fiscal_year_start");
+
+-- @section LEVEL 15: PYSPARK - JOINS
+
+-- @question 15.3
+-- @mode pyspark
+-- @text Every customer with their order count, including zero. Show the 10 with the fewest orders.
+-- @sqltwin 5.3
+-- @tail ORDER BY orders ASC, c.customer_id LIMIT 10
+customers.join(orders, "customer_id", "left").groupBy("customer_id", "customer_name").agg(count("order_id").alias("orders")).orderBy("orders", "customer_id").limit(10);
+
+-- @question 15.5
+-- @mode pyspark
+-- @text Find customer_ids in orders that do not exist in customers, with their order counts. Show the 10 largest.
+-- @sqltwin 5.5
+-- @ties 2
+-- @tail ORDER BY orphan_orders DESC LIMIT 10
+orders.join(customers, "customer_id", "left_anti").groupBy("customer_id").agg(count("*").alias("orphan_orders")).orderBy(desc("orphan_orders")).limit(10);
+
+-- @question 15.6
+-- @mode pyspark
+-- @text Count customers who have at least one delivered order, counting each customer once.
+-- @sqltwin 5.6
+customers.join(orders.filter("status = 'delivered'"), "customer_id", "left_semi").agg(count("*"));
+
+-- @question 15.7
+-- @mode pyspark
+-- @text Revenue per product category and order year, excluding cancelled and refunded orders.
+-- @sqltwin 5.7
+-- @round revenue to 2 decimals
+-- @tail ORDER BY p.category, yr
+order_items.join(orders, "order_id").join(products, "product_id").filter(~col("status").isin("cancelled", "refunded")).groupBy("category", year("order_ts").alias("yr")).agg(round(sum(col("quantity") * col("unit_price")), 2).alias("revenue")).orderBy("category", "yr");
+
+-- @question 15.8
+-- @mode pyspark
+-- @text Top 10 customers by revenue, excluding cancelled and refunded orders.
+-- @sqltwin 5.8
+-- @round revenue to 2 decimals
+-- @tail ORDER BY revenue DESC LIMIT 10
+customers.join(orders, "customer_id").join(order_items, "order_id").filter(~col("status").isin("cancelled", "refunded")).groupBy("customer_id", "customer_name").agg(round(sum(col("quantity") * col("unit_price")), 2).alias("revenue")).orderBy(desc("revenue")).limit(10);
+
+-- @question 15.9
+-- @mode pyspark
+-- @text Find employees who earn more than their manager, largest salary gap first (top 10).
+-- @sqltwin 5.9
+-- @ties 2-4
+-- @tail ORDER BY e.salary - m.salary DESC LIMIT 10
+employees.alias("e").join(employees.alias("m"), col("e.manager_id") == col("m.emp_id")).filter(col("e.salary") > col("m.salary")).select(col("e.emp_name"), col("e.salary"), col("m.emp_name").alias("manager_name"), col("m.salary").alias("manager_salary")).orderBy((col("salary") - col("manager_salary")).desc()).limit(10);
+
+-- @question 15.11
+-- @mode pyspark
+-- @text Who are the top 10 referrers? Self join customers on referrer_id.
+-- @sqltwin 5.11
+-- @tail ORDER BY referred_customers DESC, r.customer_id LIMIT 10
+customers.alias("c").join(customers.alias("r"), col("c.referrer_id") == col("r.customer_id")).groupBy(col("r.customer_id").alias("referrer_id"), col("r.customer_name").alias("referrer_name")).agg(count("*").alias("referred_customers")).orderBy(desc("referred_customers"), "referrer_id").limit(10);
+
+-- @question 15.12
+-- @mode pyspark
+-- @text Order counts for every customer segment and channel combination, including combinations with zero orders.
+-- @sqltwin 5.12
+-- @tail ORDER BY seg.segment, ch.channel
+customers.select("segment").distinct().crossJoin(orders.select("channel").distinct()).join(orders.join(customers, "customer_id").groupBy("segment", "channel").count(), ["segment", "channel"], "left").select("segment", "channel", coalesce("count", lit(0)).alias("orders"));
+
+-- @question 15.13
+-- @mode pyspark
+-- @text Pairs of employees in the same department with the same salary, each pair once (lower emp_id first).
+-- @sqltwin 5.13
+-- @ties 1,4
+-- @tail ORDER BY a.dept, a.salary LIMIT 10
+employees.alias("a").join(employees.alias("b"), (col("a.dept") == col("b.dept")) & (col("a.salary") == col("b.salary")) & (col("a.emp_id") < col("b.emp_id"))).select(col("a.dept"), col("a.emp_name").alias("emp_a"), col("b.emp_name").alias("emp_b"), col("a.salary")).orderBy("dept", "salary").limit(10);
+
+-- @section LEVEL 16: PYSPARK - SUBQUERIES, CTEs, SET OPERATIONS
+
+-- @question 16.1
+-- @mode pyspark
+-- @text Products priced above the average price (scalar subquery).
+-- @sqltwin 6.1
+-- @tail ORDER BY list_price LIMIT 10
+products.crossJoin(products.agg(avg("list_price").alias("a"))).filter("list_price > a").select("product_id", "product_name", "list_price").orderBy("list_price").limit(10);
+
+-- @question 16.3
+-- @mode pyspark
+-- @text Employees who earn more than their own department's average (correlated subquery).
+-- @sqltwin 6.3
+-- @ties 2,3
+-- @tail ORDER BY dept, salary DESC LIMIT 15
+employees.withColumn("a", avg("salary").over(Window.partitionBy("dept"))).filter("salary > a").select("emp_name", "dept", "salary").orderBy("dept", desc("salary")).limit(15);
+
+-- @question 16.6
+-- @mode pyspark
+-- @text Customers whose total spend (excluding cancelled and refunded orders) is above 3 times the average customer spend.
+-- @sqltwin 6.6
+-- @round spend to 2 decimals
+-- @tail ORDER BY spend DESC LIMIT 10
+order_items.join(orders, "order_id").filter(~col("status").isin("cancelled", "refunded")).groupBy("customer_id").agg(sum(col("quantity") * col("unit_price")).alias("t")).withColumn("a", avg("t").over(Window.partitionBy())).filter("t > 3 * a").select("customer_id", round("t", 2).alias("spend")).orderBy(desc("spend")).limit(10);
+
+-- @question 16.10
+-- @mode pyspark
+-- @text (classic) Count customers who never referred anyone. Beware: NOT IN returns 0 here because referrer_id has NULLs.
+-- @sqltwin 6.10
+customers.alias("c").join(customers.alias("r"), col("r.referrer_id") == col("c.customer_id"), "left_anti").agg(count("*"));
+
+-- @section LEVEL 17: PYSPARK - DATA MANIPULATION AND CLEANING
+
+-- @question 17.2
+-- @mode pyspark
+-- @text For 10 raw signups, keep only digits of phone, take the last 10, and also build +91 followed by them.
+-- @sqltwin 7.2
+-- @tail LIMIT 10
+raw_signups.withColumn("p", right(regexp_replace("phone", "[^0-9]", ""), lit(10))).select("phone", col("p").alias("phone_10"), concat(lit("+91"), "p").alias("phone_e164")).limit(10);
+
+-- @question 17.3
+-- @mode pyspark
+-- @text (classic) For 10 rows, parse signup_date_str, which uses yyyy-MM-dd, dd/MM/yyyy or 'MMM d, yyyy'.
+-- @sqltwin 7.3
+-- @tail LIMIT 10
+raw_signups.select("signup_date_str", when(col("signup_date_str").rlike("^[0-9]{4}-"), to_date("signup_date_str", "yyyy-MM-dd")).when(col("signup_date_str").rlike("^[0-9]{2}/"), to_date("signup_date_str", "dd/MM/yyyy")).otherwise(to_date("signup_date_str", "MMM d, yyyy")).alias("signup_date")).limit(10);
+
+-- @question 17.4
+-- @mode pyspark
+-- @text Total amount_str (text like 1,234.50) across all raw signups.
+-- @sqltwin 7.4
+-- @round total_amount to 2 decimals
+raw_signups.agg(round(sum(regexp_replace("amount_str", ",", "").cast("decimal(12,2)")), 2).alias("total_amount"));
+
+-- @question 17.9
+-- @mode pyspark
+-- @text Pivot: one row per channel with columns counting delivered, cancelled and returned orders.
+-- @sqltwin 7.9
+-- @tail ORDER BY channel
+orders.groupBy("channel").pivot("status", ["delivered", "cancelled", "returned"]).count().orderBy("channel");
+
+-- @question 17.12
+-- @mode pyspark
+-- @text Count orders whose basket has both product 1 and product 2, and the number of distinct products in the biggest such basket.
+-- @sqltwin 7.12
+order_items.groupBy("order_id").agg(collect_set("product_id").alias("b")).filter(array_contains("b", 1) & array_contains("b", 2)).agg(count("*").alias("orders_with_both"), max(size("b")).alias("biggest_basket"));
+
+-- @section LEVEL 18: PYSPARK - WINDOW FUNCTIONS
+
+-- @question 18.2
+-- @mode pyspark
+-- @text (classic) Latest order per customer. Always add a tiebreaker to the ORDER BY.
+-- @sqltwin 8.2
+-- @tail ORDER BY customer_id LIMIT 15
+orders.withColumn("rn", row_number().over(Window.partitionBy("customer_id").orderBy(desc("order_ts"), desc("order_id")))).filter("rn = 1").select("order_id", "customer_id", "order_ts", "status").orderBy("customer_id").limit(15);
+
+-- @question 18.3
+-- @mode pyspark
+-- @text (classic) Top 3 products by revenue within each category (all order items).
+-- @sqltwin 8.3
+-- @round revenue to 2 decimals
+-- @tail ORDER BY category, rnk
+order_items.join(products, "product_id").groupBy("category", "product_id").agg(sum(col("quantity") * col("unit_price")).alias("t")).withColumn("rnk", dense_rank().over(Window.partitionBy("category").orderBy(desc("t")))).filter("rnk <= 3").select("category", "product_id", round("t", 2).alias("revenue"), "rnk").orderBy("category", "rnk");
+
+-- @question 18.5
+-- @mode pyspark
+-- @text (classic) Second highest salary in each department.
+-- @sqltwin 8.5
+-- @tail ORDER BY dept
+employees.withColumn("r", dense_rank().over(Window.partitionBy("dept").orderBy(desc("salary")))).filter("r = 2").select("dept", "salary").distinct().orderBy("dept");
+
+-- @question 18.6
+-- @mode pyspark
+-- @text Daily revenue and its running total, excluding cancelled and refunded orders.
+-- @sqltwin 8.6
+-- @round revenue to 2 decimals, running_revenue to 2 decimals
+-- @tail ORDER BY d LIMIT 15
+orders.join(order_items, "order_id").filter(~col("status").isin("cancelled", "refunded")).groupBy(to_date("order_ts").alias("d")).agg(sum(col("quantity") * col("unit_price")).alias("t")).select("d", round("t", 2).alias("revenue"), round(sum("t").over(Window.orderBy("d")), 2).alias("running_revenue")).orderBy("d").limit(15);
+
+-- @question 18.7
+-- @mode pyspark
+-- @text (classic) Days since the customer's previous order using LAG.
+-- @sqltwin 8.7
+-- @tail ORDER BY customer_id, order_date LIMIT 15
+orders.filter("status <> 'cancelled'").withColumn("order_date", to_date("order_ts")).withColumn("prev", lag("order_date").over(Window.partitionBy("customer_id").orderBy("order_ts", "order_id"))).select("customer_id", "order_id", "order_date", col("prev").alias("prev_order_date"), datediff("order_date", "prev").alias("days_since_previous")).orderBy("customer_id", "order_date").limit(15);
+
+-- @question 18.8
+-- @mode pyspark
+-- @text (classic) Monthly revenue and percent growth on the previous month, excluding cancelled and refunded orders.
+-- @sqltwin 8.8
+-- @round revenue to 2 decimals, prev_revenue to 2 decimals, mom_growth_pct to 2 decimals
+-- @tail ORDER BY month_start
+orders.join(order_items, "order_id").filter(~col("status").isin("cancelled", "refunded")).groupBy(trunc("order_ts", "month").alias("month_start")).agg(sum(col("quantity") * col("unit_price")).alias("t")).withColumn("p", lag("t").over(Window.orderBy("month_start"))).select("month_start", round("t", 2).alias("revenue"), round("p", 2).alias("prev_revenue"), round(100.0 * (col("t") - col("p")) / col("p"), 2).alias("mom_growth_pct")).orderBy("month_start");
+
+-- @question 18.9
+-- @mode pyspark
+-- @text Share of total: each category's percent of all revenue.
+-- @sqltwin 8.9
+-- @round revenue to 2 decimals, pct_of_total to 2 decimals
+-- @tail ORDER BY revenue DESC
+order_items.join(products, "product_id").groupBy("category").agg(sum(col("quantity") * col("unit_price")).alias("t")).select("category", round("t", 2).alias("revenue"), round(100.0 * col("t") / sum("t").over(Window.partitionBy()), 2).alias("pct_of_total")).orderBy(desc("revenue"));
+
+-- @question 18.12
+-- @mode pyspark
+-- @text FIRST_VALUE and LAST_VALUE: first and latest channel per customer. LAST_VALUE needs an explicit full frame, otherwise it only sees up to the current row.
+-- @sqltwin 8.12
+-- @tail ORDER BY customer_id LIMIT 15
+orders.select("customer_id", first("channel").over(Window.partitionBy("customer_id").orderBy("order_ts", "order_id")).alias("first_channel"), last("channel").over(Window.partitionBy("customer_id").orderBy("order_ts", "order_id").rowsBetween(Window.unboundedPreceding, Window.unboundedFollowing)).alias("latest_channel")).distinct().orderBy("customer_id").limit(15);
+
+-- @question 18.13
+-- @mode pyspark
+-- @text Each employee's salary minus department average, and percent rank within the department. Show 15 rows.
+-- @sqltwin 8.13
+-- @ties 1,3
+-- @round diff_from_dept_avg to 0 decimals, pct_rank to 2 decimals
+-- @tail ORDER BY dept, salary DESC LIMIT 15
+employees.select("dept", "emp_name", "salary", round(col("salary") - avg("salary").over(Window.partitionBy("dept")), 0).alias("diff_from_dept_avg"), round(percent_rank().over(Window.partitionBy("dept").orderBy("salary")), 2).alias("pct_rank")).orderBy("dept", desc("salary")).limit(15);
+
+-- @section LEVEL 19: PYSPARK - TIME SERIES AND CALENDAR WORK (advanced dates)
+
+-- @question 19.2
+-- @mode pyspark
+-- @text (classic) Returned orders per day from 2026-10-01 to 2026-11-23, showing 0 on days with none.
+-- @sqltwin 9.2
+-- @tail ORDER BY cal.d
+spark.range(1).select(explode(sequence(to_date(lit("2026-10-01")), to_date(lit("2026-11-23")))).alias("d")).join(orders.filter("status = 'returned'").groupBy(to_date("order_ts").alias("d")).count(), "d", "left").select("d", coalesce("count", lit(0)).alias("returns")).orderBy("d");
+
+-- @question 19.3
+-- @mode pyspark
+-- @text Month spine: orders per month for every month from 2024-01 to 2026-11.
+-- @sqltwin 9.3
+-- @tail ORDER BY months.month_start
+spark.range(1).select(explode(sequence(to_date(lit("2024-01-01")), to_date(lit("2026-11-01")), expr("interval 1 month"))).alias("month_start")).join(orders.groupBy(trunc("order_ts", "month").alias("month_start")).count(), "month_start", "left").select("month_start", coalesce("count", lit(0)).alias("orders")).orderBy("month_start");
+
+-- @question 19.5
+-- @mode pyspark
+-- @text Daily revenue and month-to-date total (excluding cancelled and refunded orders).
+-- @sqltwin 9.5
+-- @round revenue to 2 decimals, month_to_date to 2 decimals
+-- @tail ORDER BY d DESC LIMIT 10
+orders.join(order_items, "order_id").filter(~col("status").isin("cancelled", "refunded")).groupBy(to_date("order_ts").alias("d")).agg(sum(col("quantity") * col("unit_price")).alias("t")).select("d", round("t", 2).alias("revenue"), round(sum("t").over(Window.partitionBy(trunc("d", "month")).orderBy("d")), 2).alias("month_to_date")).orderBy(desc("d")).limit(10);
+
+-- @question 19.8
+-- @mode pyspark
+-- @text (classic) Cohorts by first-order month: active customers for each number of months since then (ignore cancelled orders).
+-- @sqltwin 9.8
+-- @tail ORDER BY 1, 2 LIMIT 20
+orders.filter("status <> 'cancelled'").withColumn("m", trunc("order_ts", "month")).withColumn("cohort_month", min("m").over(Window.partitionBy("customer_id"))).groupBy("cohort_month", months_between("m", "cohort_month").cast("int").alias("month_index")).agg(countDistinct("customer_id").alias("customers")).orderBy("cohort_month", "month_index").limit(20);
+
+-- @section LEVEL 20: PYSPARK - ADVANCED ANALYTICS PATTERNS
+
+-- @question 20.1
+-- @mode pyspark
+-- @text (classic) Streaks of 2 or more consecutive active days per logged-in user, longest first.
+-- @sqltwin 10.1
+-- @ties 4,1
+-- @tail ORDER BY streak_days DESC, user_id LIMIT 15
+web_events.filter("user_id is not null").select("user_id", to_date("event_ts").alias("d")).distinct().withColumn("g", date_sub("d", row_number().over(Window.partitionBy("user_id").orderBy("d")))).groupBy("user_id", "g").agg(min("d").alias("streak_start"), max("d").alias("streak_end"), count("*").alias("streak_days")).filter("streak_days >= 2").select("user_id", "streak_start", "streak_end", "streak_days").orderBy(desc("streak_days"), "user_id").limit(15);
+
+-- @question 20.2
+-- @mode pyspark
+-- @text (classic) Sessionization: a new session starts after 30 minutes of inactivity. Pattern: LAG to see the previous event, CASE to flag a break, running SUM to number the sessions.
+-- @sqltwin 10.2
+-- @ties 5,1
+-- @round minutes to 1 decimals
+-- @tail ORDER BY events DESC, user_id LIMIT 15
+web_events.filter("user_id is not null").withColumn("p", lag("event_ts").over(Window.partitionBy("user_id").orderBy("event_ts"))).withColumn("new", when(col("p").isNull() | (unix_timestamp("event_ts") - unix_timestamp("p") > 1800), 1).otherwise(0)).withColumn("session_no", sum("new").over(Window.partitionBy("user_id").orderBy("event_ts").rowsBetween(Window.unboundedPreceding, 0))).groupBy("user_id", "session_no").agg(min("event_ts").alias("session_start"), max("event_ts").alias("session_end"), count("*").alias("events"), round((unix_timestamp(max("event_ts")) - unix_timestamp(min("event_ts"))) / 60.0, 1).alias("minutes")).orderBy(desc("events"), "user_id").limit(15);
+
+-- @question 20.3
+-- @mode pyspark
+-- @text (classic) Funnel: count users who reached view, then cart, checkout and purchase, each step after the previous one.
+-- @sqltwin 10.3
+web_events.filter("user_id is not null").groupBy("user_id").agg(min(when(col("event_type") == "page_view", col("event_ts"))).alias("v"), min(when(col("event_type") == "add_to_cart", col("event_ts"))).alias("c"), min(when(col("event_type") == "checkout_start", col("event_ts"))).alias("k"), min(when(col("event_type") == "purchase", col("event_ts"))).alias("p")).agg(count("v").alias("viewed"), count_if(col("c") > col("v")).alias("carted"), count_if((col("k") > col("c")) & (col("c") > col("v"))).alias("reached_checkout"), count_if((col("p") > col("k")) & (col("k") > col("c")) & (col("c") > col("v"))).alias("purchased"));
+
+-- @question 20.6
+-- @mode pyspark
+-- @text Top 10 product pairs that appear together in the most orders.
+-- @sqltwin 10.6
+-- @tail ORDER BY orders_together DESC, product_a, product_b LIMIT 10
+order_items.alias("a").join(order_items.alias("b"), (col("a.order_id") == col("b.order_id")) & (col("a.product_id") < col("b.product_id"))).groupBy(col("a.product_id").alias("product_a"), col("b.product_id").alias("product_b")).agg(countDistinct("a.order_id").alias("orders_together")).orderBy(desc("orders_together"), "product_a", "product_b").limit(10);
+
+-- @question 20.7
+-- @mode pyspark
+-- @text Per month: customers ordering for the first time and returning customers.
+-- @sqltwin 10.7
+-- @tail ORDER BY 1 DESC LIMIT 12
+orders.withColumn("m", trunc("order_ts", "month")).withColumn("f", min("m").over(Window.partitionBy("customer_id"))).groupBy(col("m").alias("month_start")).agg(countDistinct(when(col("m") == col("f"), col("customer_id"))).alias("new_customers"), countDistinct(when(col("m") > col("f"), col("customer_id"))).alias("returning_customers")).orderBy(desc("month_start")).limit(12);
+
+-- @question 20.8
+-- @mode pyspark
+-- @text Ignoring cancelled orders, what percent of buyers placed a second order within 30 days of the first?
+-- @sqltwin 10.8
+-- @round repeat_pct to 2 decimals
+orders.filter("status <> 'cancelled'").withColumn("rn", row_number().over(Window.partitionBy("customer_id").orderBy("order_ts"))).groupBy("customer_id").agg(max(when(col("rn") == 1, col("order_ts"))).alias("a"), max(when(col("rn") == 2, col("order_ts"))).alias("b")).agg(count("*").alias("buyers"), count_if(col("b") <= col("a") + expr("interval 30 days")).alias("repeat_within_30d"), round(100.0 * count_if(col("b") <= col("a") + expr("interval 30 days")) / count("*"), 2).alias("repeat_pct"));
+
+-- @question 20.9
+-- @mode pyspark
+-- @text Churn: buyers whose last order was more than 90 days before 2026-11-23.
+-- @sqltwin 10.9
+orders.filter("status <> 'cancelled'").groupBy("customer_id").agg(max("order_ts").alias("l")).agg(count("*").alias("total_buyers"), count_if(col("l") < date_sub(lit("2026-11-23").cast("date"), 90)).alias("churned_90d"));
+
+-- @section LEVEL 23: PYSPARK - BUSINESS PROBLEMS (revenue = quantity * unit_price, excluding cancelled and refunded orders)
+
+-- @question 23.2
+-- @mode pyspark
+-- @text Which categories earn best? Per category: revenue and gross margin percent of revenue (cost = quantity * cost_price).
+-- @sqltwin 13.2
+-- @round revenue to 2 decimals, margin_pct to 1 decimals
+orders.join(order_items, "order_id").join(products, "product_id").filter(~col("status").isin("cancelled", "refunded")).groupBy("category").agg(round(sum(col("quantity") * col("unit_price")), 2).alias("revenue"), round(100.0 * sum(col("quantity") * (col("unit_price") - col("cost_price"))) / sum(col("quantity") * col("unit_price")), 1).alias("margin_pct"));
+
+-- @question 23.3
+-- @mode pyspark
+-- @text Per customer segment: number of orders and average order value.
+-- @sqltwin 13.3
+-- @round avg_order_value to 2 decimals
+orders.join(order_items, "order_id").filter(~col("status").isin("cancelled", "refunded")).groupBy("order_id", "customer_id").agg(sum(col("quantity") * col("unit_price")).alias("t")).join(customers, "customer_id").groupBy("segment").agg(count("*").alias("orders"), round(avg("t"), 2).alias("avg_order_value"));
+
+-- @question 23.5
+-- @mode pyspark
+-- @text Who is the biggest spender in each city? One row per city, ties go to the lower customer_id.
+-- @sqltwin 13.5
+-- @round revenue to 2 decimals
+customers.join(orders, "customer_id").join(order_items, "order_id").filter(~col("status").isin("cancelled", "refunded")).groupBy("city", "customer_id").agg(sum(col("quantity") * col("unit_price")).alias("t")).withColumn("rn", row_number().over(Window.partitionBy("city").orderBy(desc("t"), "customer_id"))).filter("rn = 1").select("city", "customer_id", round("t", 2).alias("revenue"));
+
+-- @section LEVEL 24: PYSPARK - RETENTION AND COHORTS (ignore cancelled orders)
+
+-- @question 24.1
+-- @mode pyspark
+-- @text For each month from January to October 2026: buyers, how many of them also ordered the next month, and that percent.
+-- @sqltwin 14.1
+-- @round retained_pct to 2 decimals
+orders.filter("status <> 'cancelled'").select("customer_id", trunc("order_ts", "month").alias("month_start")).distinct().alias("a").join(orders.filter("status <> 'cancelled'").select("customer_id", add_months(trunc("order_ts", "month"), -1).alias("month_start"), lit(1).alias("back")).distinct(), ["customer_id", "month_start"], "left").filter((col("month_start") >= "2026-01-01") & (col("month_start") <= "2026-10-01")).groupBy("month_start").agg(count("*").alias("buyers"), count("back").alias("retained"), round(100.0 * count("back") / count("*"), 2).alias("retained_pct"));
+
+-- @question 24.5
+-- @mode pyspark
+-- @text How many customers ordered in September 2026 but not in October 2026?
+-- @sqltwin 14.5
+orders.filter("status <> 'cancelled' and order_ts >= '2026-09-01' and order_ts < '2026-10-01'").select("customer_id").subtract(orders.filter("status <> 'cancelled' and order_ts >= '2026-10-01' and order_ts < '2026-11-01'").select("customer_id")).agg(count("*"));
+
+-- @section LEVEL 28: PYSPARK - YOUR NOTEBOOK QUESTIONS (18.n is your question n; answer in SQL or PySpark)
+
+-- @question 28.1
+-- @mode pyspark
+-- @text Tweet histogram for 2022: for each number of tweets per user (tweet_bucket), how many users posted that many?
+-- @sqltwin 18.1
+-- @setup CREATE OR REPLACE TEMP VIEW tweets AS SELECT * FROM VALUES (214252, 111, 'Am considering taking Tesla private at $420. Funding secured.', TIMESTAMP'2021-12-30 00:00:00'), (214263, 113, 'Am considering taking Tesla private at $420. Funding secured.', TIMESTAMP'2021-12-30 00:00:00'), (214257, 119, 'Am considering taking Tesla private at $420. Funding secured.', TIMESTAMP'2021-12-30 00:00:00'), (214255, 116, 'Am considering taking Tesla private at $420. Funding secured.', TIMESTAMP'2021-12-30 00:00:00'), (739252, 111, 'Despite the constant negative press covfefe', TIMESTAMP'2022-01-01 00:00:00'), (846402, 111, 'Following @NickSinghTech on Twitter changed my life!', TIMESTAMP'2022-02-14 00:00:00'), (241425, 254, 'If the salary is so competitive why won’t you tell me what it is?', TIMESTAMP'2022-03-01 00:00:00'), (231574, 148, 'I no longer have a manager. I can\'t be managed', TIMESTAMP'2022-03-23 00:00:00') AS t(tweet_id, user_id, msg, tweet_date)
+tweets.filter(year("tweet_date") == 2022).groupBy("user_id").count().groupBy(col("count").alias("tweet_bucket")).agg(count("*").alias("users_num"));
+
+-- @question 28.2
+-- @mode pyspark
+-- @text Candidates who have all of Python, Tableau and PostgreSQL, by candidate_id ascending.
+-- @sqltwin 18.2
+-- @order 1
+-- @setup CREATE OR REPLACE TEMP VIEW candidates AS SELECT * FROM VALUES (123, 'Python'), (123, 'Tableau'), (123, 'PostgreSQL'), (234, 'R'), (234, 'PowerBI'), (234, 'SQL Server'), (345, 'Python'), (345, 'Tableau') AS t(candidate_id, skill)
+candidates.filter(col("skill").isin("Python", "Tableau", "PostgreSQL")).groupBy("candidate_id").agg(countDistinct("skill").alias("n")).filter("n = 3").select("candidate_id").orderBy("candidate_id");
+
+-- @question 28.3
+-- @mode pyspark
+-- @text IDs of pages with zero likes, ascending.
+-- @sqltwin 18.3
+-- @order 1
+-- @setup CREATE OR REPLACE TEMP VIEW pages AS SELECT * FROM VALUES (20001, 'SQL Solutions'), (20045, 'Brain Exercises'), (20701, 'Tips for Data Analysts') AS t(page_id, page_name)
+-- @setup CREATE OR REPLACE TEMP VIEW page_likes AS SELECT * FROM VALUES (111, 20001, TIMESTAMP'2022-04-08 00:00:00'), (121, 20045, TIMESTAMP'2022-03-12 00:00:00'), (156, 20001, TIMESTAMP'2022-07-25 00:00:00') AS t(user_id, page_id, liked_date)
+pages.join(page_likes, "page_id", "left_anti").select("page_id").orderBy("page_id");
+
+-- @question 28.4
+-- @mode pyspark
+-- @text Parts started but not finished (no finish_date), with the assembly step.
+-- @sqltwin 18.4
+-- @setup CREATE OR REPLACE TEMP VIEW parts_assembly AS SELECT * FROM VALUES ('battery', TIMESTAMP'2022-01-22 00:00:00', 1), ('battery', TIMESTAMP'2022-02-22 00:00:00', 2), ('battery', TIMESTAMP'2022-03-22 00:00:00', 3), ('bumper', TIMESTAMP'2022-01-22 00:00:00', 1), ('bumper', TIMESTAMP'2022-02-22 00:00:00', 2), ('bumper', NULL, 3), ('bumper', NULL, 4) AS t(part, finish_date, assembly_step)
+parts_assembly.filter(col("finish_date").isNull()).select("part", "assembly_step");
+
+-- @question 28.5
+-- @mode pyspark
+-- @text Total views on laptop, and on mobile (tablet plus phone).
+-- @sqltwin 18.5
+-- @setup CREATE OR REPLACE TEMP VIEW viewership AS SELECT * FROM VALUES (123, 'tablet', TIMESTAMP'2022-01-02 00:00:00'), (125, 'laptop', TIMESTAMP'2022-01-07 00:00:00'), (128, 'laptop', TIMESTAMP'2022-02-09 00:00:00'), (129, 'phone', TIMESTAMP'2022-02-09 00:00:00'), (145, 'tablet', TIMESTAMP'2022-02-24 00:00:00') AS t(user_id, device_type, view_time)
+viewership.agg(count_if(col("device_type") == "laptop").alias("laptop_views"), count_if(col("device_type").isin("tablet", "phone")).alias("mobile_views"));
+
+-- @question 28.6
+-- @mode pyspark
+-- @text For users with at least 2 posts in 2021: days between their first and last post of 2021.
+-- @sqltwin 18.6
+-- @setup CREATE OR REPLACE TEMP VIEW posts AS SELECT * FROM VALUES ('151652', 599415, 'Need a hug', TIMESTAMP'2021-07-10 12:00:00'), ('661093', 624356, 'Bed. Class 8-12. Work 12-3. Gym 3-5 or 6. Then class 6-10. Another day that\'s gonna fly by. I miss my girlfriend', TIMESTAMP'2021-07-29 13:00:00'), ('004239', 784254, 'Happy 4th of July!', TIMESTAMP'2021-07-04 11:00:00'), ('661093', 442560, 'Just going to cry myself to sleep after watching Marley and Me.', TIMESTAMP'2021-07-08 14:00:00'), ('151652', 111766, 'I\'m so done with covid - need travelling ASAP!', TIMESTAMP'2021-07-12 19:00:00') AS t(user_id, post_id, post_content, post_date)
+posts.filter(year("post_date") == 2021).groupBy("user_id").agg(datediff(max("post_date"), min("post_date")).alias("days_between"), count("*").alias("n")).filter("n >= 2").select("user_id", "days_between");
+
+-- @question 28.7
+-- @mode pyspark
+-- @text The top 2 senders in August 2022 with their message counts, highest first.
+-- @sqltwin 18.7
+-- @order 2
+-- @setup CREATE OR REPLACE TEMP VIEW messages AS SELECT * FROM VALUES (901, 3601, 4500, 'You up?', TIMESTAMP'2022-08-03 00:00:00'), (902, 4500, 3601, 'Only if you\'re buying', TIMESTAMP'2022-08-03 00:00:00'), (743, 3601, 8752, 'Let\'s take this offline', TIMESTAMP'2022-06-14 00:00:00'), (922, 3601, 4500, 'Get on the call', TIMESTAMP'2022-08-10 00:00:00') AS t(message_id, sender_id, receiver_id, content, sent_date)
+messages.filter((year("sent_date") == 2022) & (month("sent_date") == 8)).groupBy("sender_id").agg(count("*").alias("message_count")).orderBy(desc("message_count")).limit(2);
+
+-- @question 28.8
+-- @mode pyspark
+-- @text How many companies posted duplicate listings (same title and description)?
+-- @sqltwin 18.8
+-- @setup CREATE OR REPLACE TEMP VIEW job_listings AS SELECT * FROM VALUES (248, 827, 'Business Analyst', 'Business analyst evaluates past and current business data with the primary goal of improving decision-making processes within organizations.'), (149, 845, 'Business Analyst', 'Business analyst evaluates past and current business data with the primary goal of improving decision-making processes within organizations.'), (945, 345, 'Data Analyst', 'Data analyst reviews data to identify key insights into a business\'s customers and ways the data can be used to solve problems.'), (164, 345, 'Data Analyst', 'Data analyst reviews data to identify key insights into a business\'s customers and ways the data can be used to solve problems.'), (172, 244, 'Data Engineer', 'Data engineer works in a variety of settings to build systems that collect, manage, and convert raw data into usable information for data scientists and business analysts to interpret.') AS t(job_id, company_id, title, description)
+job_listings.groupBy("company_id", "title", "description").count().filter("count > 1").agg(countDistinct("company_id"));
+
+-- @question 28.9
+-- @mode pyspark
+-- @text Top 3 cities by number of Completed trades, highest first.
+-- @sqltwin 18.9
+-- @order 2
+-- @setup CREATE OR REPLACE TEMP VIEW trades AS SELECT * FROM VALUES (100101, 111, 10, 'Cancelled', TIMESTAMP'2022-08-17 12:00:00', 9.8D), (100102, 111, 10, 'Completed', TIMESTAMP'2022-08-17 12:00:00', 10.0D), (100259, 148, 35, 'Completed', TIMESTAMP'2022-08-25 12:00:00', 5.1D), (100264, 148, 40, 'Completed', TIMESTAMP'2022-08-26 12:00:00', 4.8D), (100305, 300, 15, 'Completed', TIMESTAMP'2022-09-05 12:00:00', 10.0D), (100400, 178, 32, 'Completed', TIMESTAMP'2022-09-17 12:00:00', 12.0D), (100565, 265, 2, 'Completed', TIMESTAMP'2022-09-27 12:00:00', 8.7D) AS t(order_id, user_id, quantity, status, trade_date, price)
+-- @setup CREATE OR REPLACE TEMP VIEW users AS SELECT * FROM VALUES (111, 'San Francisco', 'rrok10@gmail.com', TIMESTAMP'2021-08-03 12:00:00'), (148, 'Boston', 'sailor9820@gmail.com', TIMESTAMP'2021-08-20 12:00:00'), (178, 'San Francisco', 'harrypotterfan182@gmail.com', TIMESTAMP'2022-01-05 12:00:00'), (265, 'Denver', 'shadower_@hotmail.com', TIMESTAMP'2022-02-26 12:00:00'), (300, 'San Francisco', 'houstoncowboy1122@hotmail.com', TIMESTAMP'2022-06-30 12:00:00') AS t(user_id, city, email, signup_date)
+trades.filter("status = 'Completed'").join(users, "user_id").groupBy("city").agg(count("*").alias("total_orders")).orderBy(desc("total_orders")).limit(3);
+
+-- @question 28.10
+-- @mode pyspark
+-- @text Average stars per month (number) and product, 2 decimals, sorted by month then product.
+-- @sqltwin 18.10
+-- @order 1 2
+-- @setup CREATE OR REPLACE TEMP VIEW reviews AS SELECT * FROM VALUES (6171, 123, TIMESTAMP'2022-06-08 00:00:00', 50001, 4), (7802, 265, TIMESTAMP'2022-06-10 00:00:00', 69852, 4), (5293, 362, TIMESTAMP'2022-06-18 00:00:00', 50001, 3), (6352, 192, TIMESTAMP'2022-07-26 00:00:00', 69852, 3), (4517, 981, TIMESTAMP'2022-07-05 00:00:00', 69852, 2) AS t(review_id, user_id, submit_date, product_id, stars)
+-- @round avg_stars to 2 decimals
+reviews.groupBy(month("submit_date").alias("mth"), "product_id").agg(round(avg("stars"), 2).alias("avg_stars")).orderBy("mth", "product_id");
+
+-- @question 28.11
+-- @mode pyspark
+-- @text Click-through rate per app in 2022: 100.0 * clicks / impressions, 2 decimals.
+-- @sqltwin 18.11
+-- @setup CREATE OR REPLACE TEMP VIEW app_events AS SELECT * FROM VALUES (123, 'impression', TIMESTAMP'2022-07-18 11:36:12'), (123, 'impression', TIMESTAMP'2022-07-18 11:37:12'), (123, 'click', TIMESTAMP'2022-07-18 11:37:42'), (234, 'impression', TIMESTAMP'2022-07-18 14:15:12'), (234, 'click', TIMESTAMP'2022-07-18 14:16:12') AS t(app_id, event_type, event_time)
+-- @round ctr to 2 decimals
+app_events.filter(year("event_time") == 2022).groupBy("app_id").agg(round(100.0 * count_if(col("event_type") == "click") / count_if(col("event_type") == "impression"), 2).alias("ctr"));
+
+-- @question 28.12
+-- @mode pyspark
+-- @text User IDs that did not confirm on signup day but confirmed on the next day.
+-- @sqltwin 18.12
+-- @setup CREATE OR REPLACE TEMP VIEW signups AS SELECT * FROM VALUES (125, 7771, TIMESTAMP'2022-06-14 00:00:00'), (433, 1052, TIMESTAMP'2022-07-09 00:00:00') AS t(email_id, user_id, signup_date)
+-- @setup CREATE OR REPLACE TEMP VIEW texts AS SELECT * FROM VALUES (6878, 125, 'Confirmed', TIMESTAMP'2022-06-14 00:00:00'), (6997, 433, 'Not Confirmed', TIMESTAMP'2022-07-09 00:00:00'), (7000, 433, 'Confirmed', TIMESTAMP'2022-07-10 00:00:00') AS t(text_id, email_id, signup_action, action_date)
+signups.join(texts, "email_id").filter((col("signup_action") == "Confirmed") & (datediff("action_date", "signup_date") == 1)).select("user_id").distinct();
+
+-- @question 28.13
+-- @mode pyspark
+-- @text Histogram for Q3 2023: number of unique queries run, and how many employees ran that many (include 0).
+-- @sqltwin 18.13
+-- @order 1
+-- @setup CREATE OR REPLACE TEMP VIEW query_log AS SELECT * FROM VALUES (3, 856987, TIMESTAMP'2023-07-01 03:25:12', 2698), (3, 286115, TIMESTAMP'2023-07-01 04:34:38', 2705), (3, 33683, TIMESTAMP'2023-07-02 10:55:14', 91), (1, 413477, TIMESTAMP'2023-07-15 11:35:09', 470), (1, 421983, TIMESTAMP'2023-07-01 14:33:47', 3020), (2, 17745, TIMESTAMP'2023-07-01 14:33:47', 2093), (2, 958745, TIMESTAMP'2023-07-02 08:11:45', 512), (2, 684293, TIMESTAMP'2023-07-22 18:42:31', 1630), (2, 385739, TIMESTAMP'2023-07-25 14:25:17', 240), (2, 123456, TIMESTAMP'2023-07-26 16:12:18', 950) AS t(employee_id, query_id, query_starttime, execution_time)
+-- @setup CREATE OR REPLACE TEMP VIEW staff AS SELECT * FROM VALUES (1, 'Judas Beardon', 'Male'), (2, 'Lainey Franciotti', 'Female'), (3, 'Ashbey Strahan', 'Male'), (4, 'nikhil', 'Male') AS t(employee_id, full_name, gender)
+staff.join(query_log.filter("query_starttime >= '2023-07-01' and query_starttime < '2023-10-01'"), "employee_id", "left").groupBy("employee_id").agg(countDistinct("query_id").alias("unique_queries")).groupBy("unique_queries").agg(count("*").alias("employee_count")).orderBy("unique_queries");
+
+-- @question 28.14
+-- @mode pyspark
+-- @text Per card: highest minus lowest monthly issued amount, biggest difference first.
+-- @sqltwin 18.14
+-- @order 2
+-- @setup CREATE OR REPLACE TEMP VIEW cards_issued AS SELECT * FROM VALUES ('Chase Freedom Flex', 55000, 1, 2021), ('Chase Freedom Flex', 60000, 2, 2021), ('Chase Freedom Flex', 65000, 3, 2021), ('Chase Freedom Flex', 70000, 4, 2021), ('Chase Sapphire Reserve', 170000, 1, 2021), ('Chase Sapphire Reserve', 175000, 2, 2021), ('Chase Sapphire Reserve', 180000, 3, 2021) AS t(card_name, issued_amount, issue_month, issue_year)
+cards_issued.groupBy("card_name").agg((max("issued_amount") - min("issued_amount")).alias("difference")).orderBy(desc("difference"));
+
+-- @question 28.15
+-- @mode pyspark
+-- @text Mean number of items per order, rounded to 1 decimal.
+-- @sqltwin 18.15
+-- @setup CREATE OR REPLACE TEMP VIEW items_per_order AS SELECT * FROM VALUES (1, 500), (2, 1000), (3, 800), (4, 1000) AS t(item_count, order_occurrences)
+-- @round mean to 1 decimals
+items_per_order.agg(round(sum(col("item_count") * col("order_occurrences")) / sum("order_occurrences"), 1).alias("mean"));
+
+-- @question 28.16
+-- @mode pyspark
+-- @text Top 3 drugs by profit (total_sales - cogs), with the profit, highest first.
+-- @sqltwin 18.16
+-- @order 2
+-- @setup CREATE OR REPLACE TEMP VIEW pharmacy_sales AS SELECT * FROM VALUES (9, 37410, 293452.54D, 208876.01D, 'Eli Lilly', 'Zyprexa'), (34, 94698, 600997.19D, 521182.16D, 'AstraZeneca', 'Surmontil'), (61, 77023, 500101.61D, 419174.97D, 'Biogen', 'Varicose Relief'), (136, 144814, 1084258.0D, 1006447.73D, 'Biogen', 'Burkhart') AS t(product_id, units_sold, total_sales, cogs, manufacturer, drug)
+-- @round total_profit to 2 decimals
+pharmacy_sales.select("drug", round(col("total_sales") - col("cogs"), 2).alias("total_profit")).orderBy(desc("total_profit")).limit(3);
+
+-- @question 28.17
+-- @mode pyspark
+-- @text Manufacturers with loss-making drugs: number of such drugs and total loss (positive), biggest loss first.
+-- @sqltwin 18.17
+-- @order 3
+-- @setup CREATE OR REPLACE TEMP VIEW pharmacy_losses AS SELECT * FROM VALUES (156, 89514, 3130097.0D, 3427421.73D, 'Biogen', 'Acyclovir'), (25, 222331, 2753546.0D, 2974975.36D, 'AbbVie', 'Lamivudine and Zidovudine'), (50, 90484, 2521023.73D, 2742445.9D, 'Eli Lilly', 'Dermasorb TA Complete Kit'), (98, 110746, 813188.82D, 140422.87D, 'Biogen', 'Medi-Chord') AS t(product_id, units_sold, total_sales, cogs, manufacturer, drug)
+-- @round total_loss to 2 decimals
+pharmacy_losses.filter(col("cogs") > col("total_sales")).groupBy("manufacturer").agg(count("*").alias("drug_count"), round(sum(col("cogs") - col("total_sales")), 2).alias("total_loss")).orderBy(desc("total_loss"));
+
+-- @question 28.18
+-- @mode pyspark
+-- @text Total sales per manufacturer, rounded to the nearest million, shown like '$36 million'; highest first, ties by name.
+-- @sqltwin 18.18
+-- @order 1
+-- @setup CREATE OR REPLACE TEMP VIEW maker_sales AS SELECT * FROM VALUES (94, 132362, 2041758.41D, 1373721.7D, 'Biogen', 'UP and UP'), (9, 37410, 293452.54D, 208876.01D, 'Eli Lilly', 'Zyprexa'), (50, 90484, 2521023.73D, 2742445.9D, 'Eli Lilly', 'Dermasorb'), (61, 77023, 500101.61D, 419174.97D, 'Biogen', 'Varicose Relief'), (136, 144814, 1084258.0D, 1006447.73D, 'Biogen', 'Burkhart') AS t(product_id, units_sold, total_sales, cogs, manufacturer, drug)
+maker_sales.groupBy("manufacturer").agg(round(sum("total_sales") / 1000000).cast("int").alias("m")).orderBy(desc("m"), "manufacturer").select("manufacturer", concat(lit("$"), col("m").cast("string"), lit(" million")).alias("sale"));
+
+-- @question 28.19
+-- @mode pyspark
+-- @text How many policy holders made 3 or more calls?
+-- @sqltwin 18.19
+-- @setup CREATE OR REPLACE TEMP VIEW calls AS SELECT * FROM VALUES (1, 'f1d012f9-9d02-4966-a968-bf6c5bc9a9fe', 'emergency assistance', TIMESTAMP'2023-04-13 19:16:53', 144), (1, '41ce8fb6-1ddd-4f50-ac31-07bfcce6aaab', 'authorisation', TIMESTAMP'2023-05-25 09:09:30', 815), (2, '9b1af84b-eedb-4c21-9730-6f099cc2cc5e', 'claims assistance', TIMESTAMP'2023-01-26 01:21:27', 992), (2, '8471a3d4-6fc7-4bb2-9fc7-4583e3638a9e', 'emergency assistance', TIMESTAMP'2023-03-09 10:58:54', 128), (2, '38208fae-bad0-49bf-99aa-7842ba2e37bc', 'benefits', TIMESTAMP'2023-06-05 07:35:43', 619) AS t(policy_holder_id, case_id, call_category, call_date, call_duration_secs)
+calls.groupBy("policy_holder_id").count().filter("count >= 3").agg(count("*"));
+
+-- @question 28.20
+-- @mode pyspark
+-- @text For each employee with deals: did the total reach the quota ('yes' or 'no')? Order by employee_id.
+-- @sqltwin 18.20
+-- @order 1
+-- @setup CREATE OR REPLACE TEMP VIEW quotas AS SELECT * FROM VALUES (101, 500000), (201, 400000), (301, 600000), (401, 300000) AS t(employee_id, quota)
+-- @setup CREATE OR REPLACE TEMP VIEW deals AS SELECT * FROM VALUES (101, 400000), (101, 300000), (201, 500000), (301, 500000), (401, 100000), (401, 200000) AS t(employee_id, deal_size)
+deals.groupBy("employee_id").agg(sum("deal_size").alias("t")).join(quotas, "employee_id").select("employee_id", when(col("t") >= col("quota"), "yes").otherwise("no").alias("made_quota")).orderBy("employee_id");
+
+-- @question 28.21
+-- @mode pyspark
+-- @text ID and name of employees who earn more than their direct manager.
+-- @sqltwin 18.21
+-- @setup CREATE OR REPLACE TEMP VIEW team AS SELECT * FROM VALUES (1, 'Emma Thompson', 3800, 1, 6), (2, 'Daniel Rodriguez', 2230, 1, 7), (3, 'Olivia Smith', 7000, 1, 8), (4, 'Noah Johnson', 6800, 2, 9), (5, 'Sophia Martinez', 1750, 1, 11), (6, 'Liam Brown', 13000, 3, NULL), (7, 'Ava Garcia', 12500, 3, NULL), (8, 'William Davis', 6800, 2, NULL) AS t(employee_id, name, salary, department_id, manager_id)
+team.alias("e").join(team.alias("m"), col("e.manager_id") == col("m.employee_id")).filter(col("e.salary") > col("m.salary")).select("e.employee_id", "e.name");
+
+-- @question 28.22
+-- @mode pyspark
+-- @text Each user's third transaction: user_id, spend, transaction_date.
+-- @sqltwin 18.22
+-- @setup CREATE OR REPLACE TEMP VIEW transactions AS SELECT * FROM VALUES (111, 100.5D, TIMESTAMP'2022-01-08 12:00:00'), (111, 55.0D, TIMESTAMP'2022-01-10 12:00:00'), (121, 36.0D, TIMESTAMP'2022-01-18 12:00:00'), (145, 24.99D, TIMESTAMP'2022-01-26 12:00:00'), (111, 89.6D, TIMESTAMP'2022-02-05 12:00:00') AS t(user_id, spend, transaction_date)
+transactions.withColumn("rn", row_number().over(Window.partitionBy("user_id").orderBy("transaction_date"))).filter("rn = 3").select("user_id", "spend", "transaction_date");
+
+-- @question 28.23
+-- @mode pyspark
+-- @text The second highest salary overall, shown once.
+-- @sqltwin 18.23
+-- @setup CREATE OR REPLACE TEMP VIEW pay AS SELECT * FROM VALUES (1, 'Emma Thompson', 3800, 1, 6), (2, 'Daniel Rodriguez', 2230, 1, 7), (3, 'Olivia Smith', 2000, 1, 8), (4, 'Aakash', 2000, 2, 8), (4, 'Nikhil', 4000, 2, 8), (4, 'Olivia Smith', 3000, 2, 8) AS t(employee_id, name, salary, department_id, manager_id)
+pay.withColumn("r", dense_rank().over(Window.orderBy(desc("salary")))).filter("r = 2").select("salary").distinct();
+
+-- @question 28.24
+-- @mode pyspark
+-- @text Per age group: percent of time spent sending and opening snaps (only 'send' and 'open' count), 2 decimals.
+-- @sqltwin 18.24
+-- @setup CREATE OR REPLACE TEMP VIEW snaps AS SELECT * FROM VALUES (7274, 123, 'open', 4.5D, TIMESTAMP'2022-06-22 12:00:00'), (2425, 123, 'send', 3.5D, TIMESTAMP'2022-06-22 12:00:00'), (1413, 456, 'send', 5.67D, TIMESTAMP'2022-06-23 12:00:00'), (1414, 789, 'chat', 11.0D, TIMESTAMP'2022-06-25 12:00:00'), (2536, 456, 'open', 3.0D, TIMESTAMP'2022-06-25 12:00:00') AS t(activity_id, user_id, activity_type, time_spent, activity_date)
+-- @setup CREATE OR REPLACE TEMP VIEW age_groups AS SELECT * FROM VALUES (123, '31-35'), (456, '26-30'), (789, '21-25') AS t(user_id, age_bucket)
+-- @round send_perc to 2 decimals, open_perc to 2 decimals
+snaps.filter(col("activity_type").isin("send", "open")).join(age_groups, "user_id").groupBy("age_bucket").agg(round(100.0 * sum(when(col("activity_type") == "send", col("time_spent")).otherwise(0)) / sum("time_spent"), 2).alias("send_perc"), round(100.0 * sum(when(col("activity_type") == "open", col("time_spent")).otherwise(0)) / sum("time_spent"), 2).alias("open_perc"));
+
+-- @question 28.25
+-- @mode pyspark
+-- @text 3-day rolling average of tweet_count per user (current and 2 previous rows), 2 decimals.
+-- @sqltwin 18.25
+-- @setup CREATE OR REPLACE TEMP VIEW tweet_counts AS SELECT * FROM VALUES (111, TIMESTAMP'2022-06-01 00:00:00', 2), (111, TIMESTAMP'2022-06-02 00:00:00', 1), (111, TIMESTAMP'2022-06-03 00:00:00', 3), (111, TIMESTAMP'2022-06-04 00:00:00', 4), (111, TIMESTAMP'2022-06-05 00:00:00', 5), (114, TIMESTAMP'2022-06-03 00:00:00', 3), (114, TIMESTAMP'2022-06-04 00:00:00', 4), (114, TIMESTAMP'2022-06-05 00:00:00', 5) AS t(user_id, tweet_date, tweet_count)
+-- @round rolling_avg to 2 decimals
+tweet_counts.select("user_id", "tweet_date", round(avg("tweet_count").over(Window.partitionBy("user_id").orderBy("tweet_date").rowsBetween(-2, 0)), 2).alias("rolling_avg"));
+
+-- @question 28.26
+-- @mode pyspark
+-- @text Top 2 products by total spend in each category in 2022: category, product, total_spend.
+-- @sqltwin 18.26
+-- @setup CREATE OR REPLACE TEMP VIEW product_spend AS SELECT * FROM VALUES ('appliance', 'refrigerator', 165, 246.0D, TIMESTAMP'2021-12-26 12:00:00'), ('appliance', 'refrigerator', 123, 299.99D, TIMESTAMP'2022-03-02 12:00:00'), ('appliance', 'washing machine', 123, 219.8D, TIMESTAMP'2022-03-02 12:00:00'), ('electronics', 'vacuum', 178, 152.0D, TIMESTAMP'2022-04-05 12:00:00'), ('electronics', 'wireless headset', 156, 249.9D, TIMESTAMP'2022-07-08 12:00:00'), ('electronics', 'vacuum', 145, 189.0D, TIMESTAMP'2022-07-15 12:00:00') AS t(category, product, user_id, spend, transaction_date)
+-- @round total_spend to 2 decimals
+product_spend.filter(year("transaction_date") == 2022).groupBy("category", "product").agg(sum("spend").alias("t")).withColumn("r", rank().over(Window.partitionBy("category").orderBy(desc("t")))).filter("r <= 2").select("category", "product", round("t", 2).alias("total_spend"));
+
+-- @question 28.27
+-- @mode pyspark
+-- @text Top 3 salaries per department (ties share a rank): department_name, employee_name, salary; by department, salary high to low, name.
+-- @sqltwin 18.27
+-- @order 1 2 3
+-- @setup CREATE OR REPLACE TEMP VIEW dept_staff AS SELECT * FROM VALUES (1, 'Emma Thompson', 3800, 1, 6), (2, 'Daniel Rodriguez', 2230, 1, 7), (3, 'Olivia Smith', 2000, 1, 8), (4, 'Noah Johnson', 6800, 2, 9), (5, 'Sophia Martinez', 1750, 1, 11), (6, 'Liam Brown', 13000, 3, NULL), (7, 'Ava Garcia', 12500, 3, NULL), (8, 'William Davis', 6800, 2, NULL), (9, 'Isabella Wilson', 11000, 3, NULL), (10, 'James Anderson', 4000, 1, 11), (11, 'Aaron Cole', 3800, 1, 6) AS t(employee_id, employee_name, salary, department_id, manager_id)
+-- @setup CREATE OR REPLACE TEMP VIEW departments AS SELECT * FROM VALUES (1, 'Data Analytics'), (2, 'Data Science') AS t(department_id, department_name)
+dept_staff.join(departments, "department_id").withColumn("r", dense_rank().over(Window.partitionBy("department_id").orderBy(desc("salary")))).filter("r <= 3").select("department_name", "employee_name", "salary").orderBy("department_name", desc("salary"), "employee_name");
+
+-- @question 28.28
+-- @mode pyspark
+-- @text Top 5 artists by number of appearances in the song chart Top 10: artist_name and dense rank.
+-- @sqltwin 18.28
+-- @setup CREATE OR REPLACE TEMP VIEW artists AS SELECT * FROM VALUES (101, 'Ed Sheeran', 'Warner Music Group'), (120, 'Drake', 'Warner Music Group'), (125, 'Bad Bunny', 'Rimas Entertainment') AS t(artist_id, artist_name, label_owner)
+-- @setup CREATE OR REPLACE TEMP VIEW songs AS SELECT * FROM VALUES (55511, 101, 'Perfect'), (45202, 101, 'Shape of You'), (22222, 120, 'One Dance'), (19960, 120, 'Hotline Bling') AS t(song_id, artist_id, name)
+-- @setup CREATE OR REPLACE TEMP VIEW song_rank AS SELECT * FROM VALUES (1, 45202, 5), (3, 45202, 2), (1, 19960, 3), (9, 19960, 15) AS t(day, song_id, rank)
+artists.join(songs, "artist_id").join(song_rank, "song_id").filter("rank <= 10").groupBy("artist_name").count().withColumn("artist_rank", dense_rank().over(Window.orderBy(desc("count")))).filter("artist_rank <= 5").select("artist_name", "artist_rank");
+
+-- @question 28.29
+-- @mode pyspark
+-- @text Activation rate: share of users in emails who have a 'Confirmed' text, 2 decimals (a fraction, not percent).
+-- @sqltwin 18.29
+-- @setup CREATE OR REPLACE TEMP VIEW emails AS SELECT * FROM VALUES (125, 7771, TIMESTAMP'2022-06-14 00:00:00'), (236, 6950, TIMESTAMP'2022-07-01 00:00:00'), (433, 1052, TIMESTAMP'2022-07-09 00:00:00') AS t(email_id, user_id, signup_date)
+-- @setup CREATE OR REPLACE TEMP VIEW confirmations AS SELECT * FROM VALUES (6878, 125, 'Confirmed'), (6920, 236, 'Not Confirmed'), (6994, 236, 'Confirmed') AS t(text_id, email_id, signup_action)
+-- @round activation_rate to 2 decimals
+emails.join(confirmations.filter("signup_action = 'Confirmed'"), "email_id", "left").agg(round(countDistinct(when(col("signup_action").isNotNull(), col("email_id"))) / countDistinct("email_id"), 2).alias("activation_rate"));
+
+-- @question 28.30
+-- @mode pyspark
+-- @text Supercloud customers: those who bought from every product category.
+-- @sqltwin 18.30
+-- @setup CREATE OR REPLACE TEMP VIEW contracts AS SELECT * FROM VALUES (1, 1, 1000), (1, 6, 2000), (1, 5, 1500), (2, 2, 3000), (2, 6, 2000) AS t(customer_id, product_id, amount)
+-- @setup CREATE OR REPLACE TEMP VIEW azure_products AS SELECT * FROM VALUES (1, 'Analytics', 'Azure Databricks'), (2, 'Analytics', 'Azure Stream Analytics'), (4, 'Containers', 'Azure Kubernetes Service'), (5, 'Containers', 'Azure Service Fabric'), (6, 'Compute', 'Virtual Machines'), (7, 'Compute', 'Azure Functions') AS t(product_id, product_category, product_name)
+contracts.join(azure_products, "product_id").groupBy("customer_id").agg(countDistinct("product_category").alias("n")).join(azure_products.agg(countDistinct("product_category").alias("n")), "n").select("customer_id");
+
+-- @question 28.31
+-- @mode pyspark
+-- @text Per day: sum of the odd-numbered (1st, 3rd, ...) and even-numbered measurements, in time order.
+-- @sqltwin 18.31
+-- @order 1
+-- @setup CREATE OR REPLACE TEMP VIEW measurements AS SELECT * FROM VALUES (131233, 1109.51D, TIMESTAMP'2022-07-10 09:00:00'), (135211, 1662.74D, TIMESTAMP'2022-07-10 11:00:00'), (523542, 1246.24D, TIMESTAMP'2022-07-10 13:15:00'), (143562, 1124.5D, TIMESTAMP'2022-07-11 15:00:00'), (346462, 1234.14D, TIMESTAMP'2022-07-11 16:45:00') AS t(measurement_id, measurement_value, measurement_time)
+-- @round odd_sum to 2 decimals, even_sum to 2 decimals
+measurements.withColumn("day", to_date("measurement_time")).withColumn("n", row_number().over(Window.partitionBy("day").orderBy("measurement_time"))).groupBy(col("day").alias("measurement_day")).agg(round(sum(when(col("n") % 2 == 1, col("measurement_value")).otherwise(0)), 2).alias("odd_sum"), round(sum(when(col("n") % 2 == 0, col("measurement_value")).otherwise(0)), 2).alias("even_sum")).orderBy("measurement_day");
+
+-- @question 28.32
+-- @mode pyspark
+-- @text For each user's most recent transaction date: transaction_date, user_id, number of products; oldest date first.
+-- @sqltwin 18.32
+-- @order 1
+-- @setup CREATE OR REPLACE TEMP VIEW purchases AS SELECT * FROM VALUES (3673, 123, 68.9D, TIMESTAMP'2022-07-08 12:00:00'), (9623, 123, 274.1D, TIMESTAMP'2022-07-08 12:00:00'), (1467, 115, 19.9D, TIMESTAMP'2022-07-08 12:00:00'), (2513, 159, 25.0D, TIMESTAMP'2022-07-08 12:00:00'), (1452, 159, 74.5D, TIMESTAMP'2022-07-10 12:00:00') AS t(product_id, user_id, spend, transaction_date)
+purchases.withColumn("r", rank().over(Window.partitionBy("user_id").orderBy(desc("transaction_date")))).filter("r = 1").groupBy("transaction_date", "user_id").agg(count("product_id").alias("purchase_count")).orderBy("transaction_date");
+
+-- @question 28.33
+-- @mode pyspark
+-- @text The mode: item_count value(s) with the highest order_occurrences, ascending.
+-- @sqltwin 18.33
+-- @order 1
+-- @setup CREATE OR REPLACE TEMP VIEW item_modes AS SELECT * FROM VALUES (1, 500), (2, 1000), (3, 800) AS t(item_count, order_occurrences)
+item_modes.join(item_modes.agg(max("order_occurrences").alias("order_occurrences")), "order_occurrences").select(col("item_count").alias("mode")).orderBy("mode");
+
+-- @question 28.34
+-- @mode pyspark
+-- @text Cards issued in each card's launch month (its earliest record), biggest first.
+-- @sqltwin 18.34
+-- @order 2
+-- @setup CREATE OR REPLACE TEMP VIEW card_launches AS SELECT * FROM VALUES (1, 2021, 'Chase Sapphire Reserve', 170000), (2, 2021, 'Chase Sapphire Reserve', 175000), (3, 2021, 'Chase Sapphire Reserve', 180000), (3, 2021, 'Chase Freedom Flex', 65000), (4, 2021, 'Chase Freedom Flex', 70000) AS t(issue_month, issue_year, card_name, issued_amount)
+card_launches.withColumn("rn", row_number().over(Window.partitionBy("card_name").orderBy("issue_year", "issue_month"))).filter("rn = 1").select("card_name", "issued_amount").orderBy(desc("issued_amount"));
+
+-- @question 28.35
+-- @mode pyspark
+-- @text What percent of phone calls are international (caller and receiver countries differ)? 1 decimal.
+-- @sqltwin 18.35
+-- @setup CREATE OR REPLACE TEMP VIEW phone_calls AS SELECT * FROM VALUES (1, 2, TIMESTAMP'2022-07-04 10:13:49'), (1, 5, TIMESTAMP'2022-08-21 23:54:56'), (5, 1, TIMESTAMP'2022-05-13 17:24:06'), (5, 6, TIMESTAMP'2022-03-18 12:11:49'), (5, 6, TIMESTAMP'2022-03-18 12:11:56'), (5, 6, TIMESTAMP'2022-03-18 12:11:59') AS t(caller_id, receiver_id, call_time)
+-- @setup CREATE OR REPLACE TEMP VIEW phone_info AS SELECT * FROM VALUES (1, 'US', 'Verizon', '+1-212-897-1964'), (2, 'US', 'Verizon', '+1-703-346-9529'), (3, 'US', 'Verizon', '+1-650-828-4774'), (4, 'US', 'Verizon', '+1-415-224-6663'), (5, 'IN', 'Vodafone', '+91 7503-907302'), (6, 'IN', 'Vodafone', '+91 2287-664895') AS t(caller_id, country_id, network, phone_number)
+-- @round international_pct to 1 decimals
+phone_calls.alias("c").join(phone_info.alias("a"), col("c.caller_id") == col("a.caller_id")).join(phone_info.alias("b"), col("c.receiver_id") == col("b.caller_id")).agg(round(100.0 * count_if(col("a.country_id") != col("b.country_id")) / count("*"), 1).alias("international_pct"));
+
+-- @question 28.36
+-- @mode pyspark
+-- @text Per ticker: the month ('Mon-yyyy') of the highest open and that price, then the month of the lowest open and that price.
+-- @sqltwin 18.36
+-- @order 1
+-- @setup CREATE OR REPLACE TEMP VIEW stock_prices AS SELECT * FROM VALUES (TIMESTAMP'2023-01-31 00:00:00', 'AAPL', 142.28D, 144.34D, 142.7D, 144.29D), (TIMESTAMP'2023-02-28 00:00:00', 'AAPL', 146.83D, 149.08D, 147.05D, 147.41D), (TIMESTAMP'2023-03-31 00:00:00', 'AAPL', 161.91D, 165.0D, 162.44D, 164.9D), (TIMESTAMP'2023-04-30 00:00:00', 'AAPL', 167.88D, 169.85D, 168.49D, 169.68D), (TIMESTAMP'2023-05-31 00:00:00', 'AAPL', 176.76D, 179.35D, 177.33D, 177.25D) AS t(trade_date, ticker, open, high, low, close)
+stock_prices.groupBy("ticker").agg(date_format(max_by("trade_date", "open"), "MMM-yyyy").alias("highest_mth"), max("open").alias("highest_open"), date_format(min_by("trade_date", "open"), "MMM-yyyy").alias("lowest_mth"), min("open").alias("lowest_open")).orderBy("ticker");
+
+-- @question 28.37
+-- @mode pyspark
+-- @text Percent of calls with no category (NULL, empty or 'n/a'), 1 decimal.
+-- @sqltwin 18.37
+-- @setup CREATE OR REPLACE TEMP VIEW support_calls AS SELECT * FROM VALUES (1, 'f1d012f9-9d02-4966-a968-bf6c5bc9a9fe', 'emergency assistance', TIMESTAMP'2023-04-13 19:16:53', 144), (1, '41ce8fb6-1ddd-4f50-ac31-07bfcce6aaab', 'authorisation', TIMESTAMP'2023-05-25 09:09:30', 815), (2, '9b1af84b-eedb-4c21-9730-6f099cc2cc5e', 'n/a', TIMESTAMP'2023-01-26 01:21:27', 992), (2, '8471a3d4-6fc7-4bb2-9fc7-4583e3638a9e', 'emergency assistance', TIMESTAMP'2023-03-09 10:58:54', 128), (2, '38208fae-bad0-49bf-99aa-7842ba2e37bc', NULL, TIMESTAMP'2023-06-05 07:35:43', 619) AS t(policy_holder_id, case_id, call_category, call_date, call_duration_secs)
+-- @round uncategorised_pct to 1 decimals
+support_calls.agg(round(100.0 * count_if(col("call_category").isNull() | col("call_category").isin("", "n/a")) / count("*"), 1).alias("uncategorised_pct"));
+
+-- @question 28.39
+-- @mode pyspark
+-- @text Items were swapped with the next row. Return order_id with the correct item (a last odd row stays).
+-- @sqltwin 18.39
+-- @setup CREATE OR REPLACE TEMP VIEW food_orders AS SELECT * FROM VALUES (1, 'Chow Mein'), (2, 'Pizza'), (3, 'Pad Thai'), (4, 'Butter Chicken'), (5, 'Eggrolls'), (6, 'Burger'), (7, 'Tandoori Chicken') AS t(order_id, item)
+food_orders.select("order_id", when(col("order_id") % 2 == 0, lag("item").over(Window.orderBy("order_id"))).otherwise(coalesce(lead("item").over(Window.orderBy("order_id")), col("item"))).alias("item"));
+
+-- @question 28.40
+-- @mode pyspark
+-- @text Compare March and April 2024 pay: employee_id, name, March amount, April amount, 'Increased', 'Decreased' or 'Same'.
+-- @sqltwin 18.40
+-- @setup CREATE OR REPLACE TEMP VIEW payroll_staff AS SELECT * FROM VALUES (1, 'Emma Thompson', 3800, 1, 6), (2, 'Daniel Rodriguez', 2230, 1, 7), (3, 'Olivia Smith', 7000, 2, 8), (4, 'James Johnson', 5000, 2, 8), (5, 'Sophia Martinez', 1750, 3, 11), (6, 'Michael Brown', 4500, 3, 11), (7, 'Isabella Garcia', 6000, 4, 12), (8, 'Ethan Davis', 3000, 4, 12), (9, 'Ava Wilson', 7500, 5, 13), (10, 'Alexander Lee', 2900, 5, 13) AS t(employee_id, name, salary, department_id, manager_id)
+-- @setup CREATE OR REPLACE TEMP VIEW salary_payments AS SELECT * FROM VALUES (1, 1, 3800, DATE'2024-03-31'), (2, 2, 2230, DATE'2024-03-31'), (3, 3, 7000, DATE'2024-03-31'), (4, 4, 6800, DATE'2024-03-31'), (5, 5, 1750, DATE'2024-03-31'), (6, 6, 4500, DATE'2024-03-31'), (7, 7, 6000, DATE'2024-03-31'), (8, 8, 3000, DATE'2024-03-31'), (9, 9, 7500, DATE'2024-03-31'), (10, 10, 2900, DATE'2024-03-31'), (11, 1, 4000, DATE'2024-04-30'), (12, 2, 2100, DATE'2024-04-30'), (13, 3, 7000, DATE'2024-04-30'), (14, 4, 6800, DATE'2024-04-30'), (15, 5, 1750, DATE'2024-04-30'), (16, 6, 4500, DATE'2024-04-30'), (17, 7, 6000, DATE'2024-04-30'), (18, 8, 3000, DATE'2024-04-30'), (19, 9, 7500, DATE'2024-04-30'), (20, 10, 2900, DATE'2024-04-30') AS t(salary_id, employee_id, amount, payment_date)
+salary_payments.filter(year("payment_date") == 2024).groupBy("employee_id").agg(sum(when(month("payment_date") == 3, col("amount"))).alias("a"), sum(when(month("payment_date") == 4, col("amount"))).alias("b")).join(payroll_staff, "employee_id").select("employee_id", "name", col("a").alias("salary_march_2024"), col("b").alias("salary_april_2024"), when(col("b") > col("a"), "Increased").when(col("b") < col("a"), "Decreased").otherwise("Same").alias("salary_change_status"));
+
+-- @question 28.41
+-- @mode pyspark
+-- @text Users active in June 2022 who were also active in May 2022: return the month number (6) and the count.
+-- @sqltwin 18.41
+-- @setup CREATE OR REPLACE TEMP VIEW user_actions AS SELECT * FROM VALUES (445, 7765, 'sign-in', TIMESTAMP'2022-05-31 12:00:00'), (742, 6458, 'sign-in', TIMESTAMP'2022-06-03 12:00:00'), (445, 3634, 'like', TIMESTAMP'2022-06-05 12:00:00'), (742, 1374, 'comment', TIMESTAMP'2022-06-05 12:00:00'), (648, 3124, 'like', TIMESTAMP'2022-06-18 12:00:00') AS t(user_id, event_id, event_type, event_date)
+user_actions.filter("event_date >= '2022-06-01' and event_date < '2022-07-01'").join(user_actions.filter("event_date >= '2022-05-01' and event_date < '2022-06-01'"), "user_id", "left_semi").agg(countDistinct("user_id").alias("n")).select(lit(6).alias("mth"), col("n").alias("monthly_active_users"));
+
+-- @question 28.42
+-- @mode pyspark
+-- @text Average salary and maximum age per department, including empty departments, by department_name.
+-- @sqltwin 18.42
+-- @order 1
+-- @setup CREATE OR REPLACE TEMP VIEW hr_staff AS SELECT * FROM VALUES (1, 'Alice', 101, DATE'2020-01-15', 70000, 29), (2, 'Bob', 102, DATE'2018-06-23', 60000, 35), (3, 'Charlie', 101, DATE'2019-07-01', 90000, 42), (4, 'David', 103, DATE'2021-03-12', 50000, 24), (5, 'Eve', 102, DATE'2020-09-10', 75000, 30) AS t(emp_id, name, department_id, hire_date, salary, age)
+-- @setup CREATE OR REPLACE TEMP VIEW hr_departments AS SELECT * FROM VALUES (101, 'Engineering', 'New York'), (102, 'Marketing', 'San Francisco'), (103, 'Sales', 'Chicago') AS t(department_id, department_name, location)
+hr_departments.join(hr_staff, "department_id", "left").groupBy("department_name").agg(avg("salary").alias("avg_salary"), max("age").alias("max_age")).orderBy("department_name");
+
+-- @section LEVEL 22: PYSPARK - FIX THE BROKEN CODE
+
+-- @question 22.1
+-- @mode pyspark
+-- @text Delivered order counts for customers 2451 to 2500, including zeros. Some customers disappear. Fix it.
+-- @show customers.filter(col("customer_id").between(2451, 2500)).join(orders, "customer_id", "left")
+-- @show   .filter(col("status") == "delivered").groupBy("customer_id").agg(count("order_id"))
+-- @hint What does a filter after a left join do to the NULL rows?
+customers.filter(col("customer_id").between(2451, 2500)).join(orders.filter("status = 'delivered'"), "customer_id", "left").groupBy("customer_id").agg(count("order_id").alias("delivered_orders"));
+
+-- @question 22.2
+-- @mode pyspark
+-- @text Orders and revenue (2 decimals) per channel. The order counts are far too high. Fix it.
+-- @show orders.join(order_items, "order_id").groupBy("channel")
+-- @show   .agg(count("*"), round(sum(col("quantity") * col("unit_price")), 2))
+-- @hint After the join, what is one row?
+orders.join(order_items, "order_id").groupBy("channel").agg(countDistinct("order_id").alias("orders"), round(sum(col("quantity") * col("unit_price")), 2).alias("revenue"));
+
+-- @question 22.3
+-- @mode pyspark
+-- @text Time and status of each latest order, customers 1 to 20. The status can come from another order. Fix it.
+-- @show orders.filter("customer_id <= 20").groupBy("customer_id").agg(max("order_ts"), max("status"))
+-- @hint Each max is worked out separately.
+orders.filter("customer_id <= 20").groupBy("customer_id").agg(max("order_ts").alias("last_ts"), max_by("status", "order_ts").alias("last_status"));
+
+-- @question 22.4
+-- @mode pyspark
+-- @text Count web orders that are delivered or shipped. This counts too many. Fix it.
+-- @show orders.filter((col("status") == "delivered") | (col("status") == "shipped") & (col("channel") == "web"))
+-- @show   .agg(count("*"))
+-- @hint In Python, & binds more tightly than |.
+orders.filter(col("status").isin("delivered", "shipped") & (col("channel") == "web")).agg(count("*"));
+
+-- @question 22.5
+-- @mode pyspark
+-- @text Count the orders of September 2026. This misses some. Fix it.
+-- @show orders.filter(col("order_ts").between("2026-09-01", "2026-09-30")).agg(count("*"))
+-- @hint What time of day is the upper limit?
+orders.filter((col("order_ts") >= "2026-09-01") & (col("order_ts") < "2026-10-01")).agg(count("*"));
+
+-- @section LEVEL 26: PYSPARK - PERFORMANCE (result and query plan are checked)
+
+-- @question 26.1
+-- @mode pyspark
+-- @text order_id of the latest order for customers 1 to 100 (ties: highest order_id), with NO join.
+-- @show orders.join(orders.groupBy("customer_id").agg(max("order_ts").alias("order_ts")), ["customer_id", "order_ts"])
+-- @show   .filter("customer_id <= 100").select("customer_id", "order_id")
+-- @plan_without Join
+orders.filter("customer_id <= 100").groupBy("customer_id").agg(max_by("order_id", struct("order_ts", "order_id")).alias("order_id"));
+
+-- @question 26.2
+-- @mode pyspark
+-- @text Per channel: all orders and delivered orders, with at most 1 shuffle.
+-- @show orders.groupBy("channel").agg(count("*").alias("orders"))
+-- @show   .join(orders.filter("status = 'delivered'").groupBy("channel").agg(count("*").alias("delivered")), "channel")
+-- @max_shuffles 1
+orders.groupBy("channel").agg(count("*").alias("orders"), count_if(col("status") == "delivered").alias("delivered"));
+
+-- @question 26.3
+-- @mode pyspark
+-- @text Count the orders of 2026 so that the date filter is pushed down to the Parquet files.
+-- @show orders.filter(year("order_ts") == 2026).agg(count("*"))
+-- @plan_needs GreaterThanOrEqual(order_ts
+-- @hint Compare the column itself instead of wrapping it in a function.
+orders.filter((col("order_ts") >= "2026-01-01") & (col("order_ts") < "2027-01-01")).agg(count("*"));
+
+-- @question 26.4
+-- @mode pyspark
+-- @text Employees above their department's average salary (emp_name, dept, salary), with NO join.
+-- @show employees.join(employees.groupBy("dept").agg(avg("salary").alias("a")), "dept")
+-- @show   .filter("salary > a").select("emp_name", "dept", "salary")
+-- @plan_without Join
+employees.withColumn("a", avg("salary").over(Window.partitionBy("dept"))).filter("salary > a").select("emp_name", "dept", "salary");
+
+-- @section LEVEL 27: PYSPARK - PREDICT THE OUTPUT (type the rows, do not run it)
+
+-- @question 27.1
+-- @mode predict
+-- @text What does this return?
+-- @show spark.createDataFrame([(10,), (None,), (20,)], "x int").agg(count("*"), count("x"), sum("x"), avg("x"))
+-- @lang pyspark
+-- @hint Which aggregates skip NULL?
+spark.createDataFrame([(10,), (None,), (20,)], "x int").agg(count("*"), count("x"), sum("x"), avg("x"));
+
+-- @question 27.2
+-- @mode predict
+-- @text What does this return?
+-- @show spark.createDataFrame([(1,), (None,), (2,)], "x int").filter(col("x") != 1)
+-- @lang pyspark
+-- @hint Is NULL != 1 true?
+spark.createDataFrame([(1,), (None,), (2,)], "x int").filter(col("x") != 1);
+
+-- @question 27.3
+-- @mode predict
+-- @text What does this return?
+-- @show spark.createDataFrame([(1, 10), (2, 20), (2, 30), (3, 40)], "d int, v int").select("d", sum("v").over(Window.orderBy("d")))
+-- @lang pyspark
+-- @hint Rows with the same d are peers.
+spark.createDataFrame([(1, 10), (2, 20), (2, 30), (3, 40)], "d int, v int").select("d", sum("v").over(Window.orderBy("d")));
+
+-- @question 27.4
+-- @mode predict
+-- @text What does this return?
+-- @show spark.createDataFrame([(1,), (2,)], "x int").union(spark.createDataFrame([(2,), (3,)], "x int")).agg(count("*"))
+-- @lang pyspark
+-- @hint Does DataFrame union remove duplicates?
+spark.createDataFrame([(1,), (2,)], "x int").union(spark.createDataFrame([(2,), (3,)], "x int")).agg(count("*"));
+
+-- @question 27.5
+-- @mode predict
+-- @text What does this return?
+-- @show spark.createDataFrame([('a', 'b')], "first string, last string").union(spark.createDataFrame([('x', 'y')], "last string, first string"))
+-- @lang pyspark
+-- @hint Does union match columns by name or by position?
+spark.createDataFrame([('a', 'b')], "first string, last string").union(spark.createDataFrame([('x', 'y')], "last string, first string"));

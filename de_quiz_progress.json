@@ -1,0 +1,15 @@
+{
+ "What does df.dropDuplicates(['id']) guarantee about which row stays?": false,
+ "What is risky about toPandas() on a large DataFrame?": true,
+ "Which writes a partitioned Parquet dataset?": true,
+ "What makes pandas UDFs faster than row UDFs?": false,
+ "What does cache() do when called?": false,
+ "Why prefer built-in functions to Python UDFs?": true,
+ "for c in cols: df = df.withColumn(...) with 500 columns makes planning very slow. Fix?": false,
+ "How do you broadcast a small DataFrame in a join?": false,
+ "row_number gives different 'latest' rows between runs. Why?": false,
+ "How should two conditions be combined in filter?": true,
+ "Why give an explicit schema when reading CSV?": false,
+ "How does DataFrame union match columns?": false,
+ "A Python UDF in a filter prevents Parquet pushdown. What is the best rewrite?": false
+}
